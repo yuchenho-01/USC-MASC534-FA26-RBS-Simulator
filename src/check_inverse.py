@@ -4,6 +4,9 @@ Each line prints the computed value, the expected value and PASS/FAIL."""
 import numpy as np
 import rbs_inverse as I
 import rbs_sim as R
+import sys
+if hasattr(sys.stdout, "reconfigure"):          # a console that cannot show χ or θ (e.g. Windows cp1252)
+    sys.stdout.reconfigure(errors="replace")     # prints "?" instead of stopping the checks
 
 st = I.Setup(E0_keV=2000.0, theta_deg=170.0, psr=I.psr_from_charge(10, 5), fwhm_keV=15.0)
 results = []

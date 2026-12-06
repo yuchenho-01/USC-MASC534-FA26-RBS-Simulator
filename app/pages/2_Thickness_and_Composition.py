@@ -175,7 +175,8 @@ def synthetic(film, Nt, E0, theta, alpha, psr, fwhm, seed):
 
 @st.cache_data(show_spinner=False)
 def real_list():
-    return {os.path.relpath(raw, REAL_DIR).replace("_random.txt", "").replace(".txt", ""): (raw, nra)
+    # "/" on every system (Windows paths use "\\"), so sample names and the default are the same everywhere
+    return {os.path.relpath(raw, REAL_DIR).replace(os.sep, "/").replace("_random.txt", "").replace(".txt", ""): (raw, nra)
             for raw, nra in find_pairs(REAL_DIR)}
 
 
@@ -230,14 +231,15 @@ with st.sidebar:
             path = os.path.join(TEST_DIR, name)
             E, y = SIO.load_spectrum_csv(path)
             hdr = {}
-            for line in open(path):
+            for line in open(path, encoding="utf-8"):
                 if line.startswith("#") and "=" in line:
                     k, v = line[1:].split("=", 1)
                     hdr[k.strip()] = v.strip()
             meta.update({k: float(hdr[k]) for k in ("E0_keV", "theta_deg", "alpha_deg", "fwhm_keV") if k in hdr})
             meta["charge_uC"], meta["solid_angle_msr"] = float(hdr.get("charge_uC", 10)), float(hdr.get("solid_angle_msr", 5))
             dose_known_default = True
-            st.caption(open(path).readline().lstrip("# ").strip())
+            with open(path, encoding="utf-8") as fh_:
+                st.caption(fh_.readline().lstrip("# ").strip())
     else:
         kind = st.selectbox("Film", ["Au", "Ag", "Pt", "Cu", "Fe", "Ti", "TiO₂", "Au₀.₃Ag₀.₇"])
         film = {"TiO₂": {"Ti": 1 / 3, "O": 2 / 3}, "Au₀.₃Ag₀.₇": {"Au": 0.3, "Ag": 0.7}}.get(kind, {kind: 1.0})

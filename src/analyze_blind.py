@@ -30,7 +30,7 @@ SUB = ({"Si": 1.0}, 12000.0)
 
 def read_case(path):
     hdr = {}
-    for line in open(path):
+    for line in open(path, encoding="utf-8"):
         if line.startswith("#") and "=" in line:
             k, v = line[1:].split("=", 1)
             hdr[k.strip()] = v.strip()
@@ -257,7 +257,7 @@ def main():
         pickle.dump({"rows": rows, "infos": {c: {k: v for k, v in inf.items() if k != "fit"} for c, inf in infos.items()}}, fh)
 
     # ---- only now: compare with the hidden truth ----
-    ans = json.load(open(os.path.join(DATA, "answers.json")))
+    ans = json.load(open(os.path.join(DATA, "answers.json"), encoding="utf-8"))
     for rw in rows:
         a = ans[rw["case"]]
         q = rw["quantity"]
@@ -272,11 +272,11 @@ def main():
         rw["z"] = (rw["estimate"] - truth) / rw["total"] if rw["total"] and np.isfinite(rw["estimate"]) else np.nan
         rw["rel_error_%"] = 100 * (rw["estimate"] / truth - 1) if np.isfinite(rw["estimate"]) else np.nan
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, "blind_results.csv"), "w", newline="") as fh:
+    with open(os.path.join(OUT, "blind_results.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    with open(os.path.join(OUT, "blind_identification.json"), "w") as fh:
+    with open(os.path.join(OUT, "blind_identification.json"), "w", encoding="utf-8") as fh:
         json.dump({c: {k: (v if not hasattr(v, "table") else None) for k, v in inf.items() if k != "fit"}
                    for c, inf in infos.items()}, fh, indent=1, default=float)
     for rw in rows:

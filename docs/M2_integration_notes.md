@@ -17,7 +17,6 @@
 | `src/check_inverse.py` | 36 self-checks of the analysis; exit code 1 if any fails |
 | `src/check_page.py` | Scripted run of the Streamlit page with `streamlit.testing` (no browser): 23 checks, 34 with `--full`; exit code 1 if any fails |
 | `docs/M2_methods_results.md` | README section: Methods and Results for Objectives 2 and 3 |
-| `docs/M2_video_outline.md` | Script of the M2 video segment (about 3 min) |
 | `requirements-m2.txt` | Extra dependencies (merge into the team `requirements.txt`) |
 
 Nothing in Member 1's or Member 3's files was edited.
@@ -62,7 +61,9 @@ Nothing in Member 1's or Member 3's files was edited.
 
 1. **Install.** `pip install -r requirements-m2.txt`. The page needs **Streamlit ≥ 1.51** (tested: 1.50 fails
    on `st.altair_chart(width=…)`, 1.51 and 1.68 work); with an older version the page shows a message
-   instead of crashing. Please use the same floor in the team `requirements.txt`.
+   instead of crashing. Please use the same floor in the team `requirements.txt`. Streamlit 1.51 itself needs
+   **Python ≥ 3.10**; tested on 3.10 and 3.13, on Linux and with Windows-like encoding defaults (macOS and
+   Windows both work; file paths and text encodings are handled explicitly).
 2. **App.** `app/pages/2_Thickness_and_Composition.py` runs alone (`streamlit run ...`) and becomes a
    page of a multipage app automatically when the main script is in `app/`. It only needs `src/` on
    the path (done at the top of the file). Its session-state keys all start with `m2_` or `stack_`.

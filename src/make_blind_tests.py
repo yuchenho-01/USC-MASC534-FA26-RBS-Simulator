@@ -71,7 +71,7 @@ def main():
         print(name, {s: round(f / tot, 3) for s, f in film_comp.items()}, round(film_Nt, 2), "counts", int(y.sum()))
     answers["_note"] = ("Truth for the blind tests. Thickness [nm] = Nt*1e15/n*1e7 with n used to make them: "
                         "Au 5.90e22, Ag 5.86e22, Pt 6.62e22, AuAg 5.87e22, TiOx 8.7e22 atoms/cm^3.")
-    with open(os.path.join(OUT, "answers.json"), "w") as f:
+    with open(os.path.join(OUT, "answers.json"), "w", encoding="utf-8") as f:
         json.dump(answers, f, indent=2)
 
 

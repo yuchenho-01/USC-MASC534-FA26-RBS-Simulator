@@ -16,6 +16,8 @@ from streamlit.testing.v1 import AppTest
 
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "pages", "2_Thickness_and_Composition.py")
 results = []
+if hasattr(sys.stdout, "reconfigure"):          # a console that cannot show χ or θ (e.g. Windows cp1252)
+    sys.stdout.reconfigure(errors="replace")     # prints "?" instead of stopping the checks
 
 
 def check(name, ok, detail=""):

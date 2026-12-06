@@ -28,7 +28,7 @@ plt.rcParams.update({
 
 
 def read(name):
-    with open(os.path.join(RES, name)) as fh:
+    with open(os.path.join(RES, name), encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
         for k, v in r.items():

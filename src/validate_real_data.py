@@ -57,9 +57,9 @@ def _one(args):
     except Exception as ex:                       # keep going; report the failure
         return {"sample": os.path.basename(raw), "error": repr(ex)}
     f = r["fit"]
-    rel = os.path.relpath(raw, root)
+    rel = os.path.relpath(raw, root).replace(os.sep, "/")     # "/" on every system
     row = {"sample": os.path.basename(raw).replace("_random.txt", "").replace(".txt", ""), "theta": r["theta"], "psr": f.setup.psr, "ref_psr": r["ref_psr"],
-           "chi2_red": f.chi2_red, "oxygen": phase, "folder": os.path.dirname(rel)}
+           "chi2_red": f.chi2_red, "oxygen": phase, "folder": rel.rsplit("/", 1)[0] if "/" in rel else ""}
     for k in ("Au", "Fe", "Cr", "SiO2", "O_Si"):
         if k in r:
             row[k], row["d" + k] = r[k]
@@ -92,7 +92,7 @@ def cap_sensitivity(root, n=8, factors=(0.75, 1.0, 1.25)):
     with Pool(max(1, os.cpu_count() or 1)) as pool:
         rows = pool.map(_cap, jobs)
     out = os.path.join(HERE, "..", "docs", "results", "real_data_cap_sensitivity.csv")
-    with open(out, "w", newline="") as fh:
+    with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -119,13 +119,14 @@ def simnra_windows(root, csv_path=OUT_CSV):
     import rbs_inverse as I
     from spectrum_io import read_simnra_nra
     ours = {}
-    for r in csv.DictReader(open(csv_path)):
+    for r in csv.DictReader(open(csv_path, encoding="utf-8")):
         if r.get("oxygen") == "solid":
             ours[(r["folder"], r["sample"])] = r
     rows = []
     for raw, nra in find_pairs(root):
         d = read_simnra_nra(nra)
-        key = (os.path.dirname(os.path.relpath(raw, root)),
+        rel = os.path.relpath(raw, root).replace(os.sep, "/")
+        key = (rel.rsplit("/", 1)[0] if "/" in rel else "",
                os.path.basename(raw).replace("_random.txt", "").replace(".txt", ""))
         if key not in ours:
             continue
@@ -145,7 +146,7 @@ def simnra_windows(root, csv_path=OUT_CSV):
         row["dose_ours_vs_simnra"] = 1 / dose - 1
         rows.append(row)
     out = os.path.join(HERE, "..", "docs", "results", "real_data_simnra_windows.csv")
-    with open(out, "w", newline="") as fh:
+    with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -168,7 +169,7 @@ def run(root, phases=("solid", "gas"), fit_fwhm=True, out_csv=OUT_CSV):
     print(f"{len(pairs)} spectra")
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
     jobs = [(raw, nra, ph, root, fit_fwhm) for ph in phases for raw, nra in pairs]
-    with Pool(max(1, os.cpu_count() or 1)) as pool, open(out_csv, "w", newline="") as fh:
+    with Pool(max(1, os.cpu_count() or 1)) as pool, open(out_csv, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=FIELDS + ["error"], extrasaction="ignore")
         w.writeheader()
         for row in pool.imap_unordered(_one, jobs):

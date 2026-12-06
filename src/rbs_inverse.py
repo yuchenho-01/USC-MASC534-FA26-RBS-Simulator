@@ -76,7 +76,7 @@ _tls = threading.local()
 def _solid_oxygen_table(path=None):
     path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "SiO2_ASTAR.txt")
     E, S = [], []
-    for line in open(path):
+    for line in open(path, encoding="utf-8"):
         t = line.split()
         try:
             E.append(float(t[0]))

@@ -27,7 +27,7 @@ W = SETUP.fwhm_keV
 
 def write(name, rows):
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, name), "w", newline="") as fh:
+    with open(os.path.join(OUT, name), "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

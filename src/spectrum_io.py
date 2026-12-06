@@ -36,7 +36,7 @@ def _text(src):
 # ---------------- simple CSV ----------------
 def save_spectrum_csv(path, E_keV, counts, header=""):
     """Write energy [keV] and counts as two comma-separated columns. `header` lines are prefixed with #."""
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         for line in header.strip().splitlines():
             f.write(f"# {line}\n")
         f.write("energy_keV,counts\n")

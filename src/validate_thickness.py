@@ -50,7 +50,7 @@ def analyse(y, setup, Nt_guess, free=("Nt:0", "offset")):
 
 def write(name, rows):
     os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, name), "w", newline="") as fh:
+    with open(os.path.join(OUT, name), "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
