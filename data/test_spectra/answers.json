@@ -1,0 +1,75 @@
+{
+  "blind_A": {
+    "film": {
+      "Au": 1.0
+    },
+    "Nt_1e15": 218.3,
+    "description": "unknown single-element film on a Si substrate",
+    "hidden": {
+      "psr_factor": 1.025,
+      "fwhm_keV": 16.5,
+      "offset_keV": 2.4,
+      "stopping_factor": 1.03
+    },
+    "psr_true": 319877340066.1141
+  },
+  "blind_B": {
+    "film": {
+      "Ag": 1.0
+    },
+    "Nt_1e15": 498.0999999999999,
+    "description": "unknown single-element film on a Si substrate",
+    "hidden": {
+      "psr_factor": 0.98,
+      "fwhm_keV": 14.0,
+      "offset_keV": -1.8,
+      "stopping_factor": 0.97
+    },
+    "psr_true": 305833944648.5774
+  },
+  "blind_C": {
+    "film": {
+      "Pt": 1.0
+    },
+    "Nt_1e15": 39.72,
+    "description": "unknown single-element film on a Si substrate (low dose)",
+    "hidden": {
+      "psr_factor": 1.01,
+      "fwhm_keV": 15.5,
+      "offset_keV": 1.0,
+      "stopping_factor": 1.02
+    },
+    "psr_true": 94558862478.08055
+  },
+  "blind_D": {
+    "film": {
+      "Au": 0.3,
+      "Ag": 0.7
+    },
+    "Nt_1e15": 146.75,
+    "description": "unknown binary alloy film on a Si substrate",
+    "hidden": {
+      "psr_factor": 0.99,
+      "fwhm_keV": 15.0,
+      "offset_keV": -2.0,
+      "stopping_factor": 1.02
+    },
+    "psr_true": 308954699185.80774
+  },
+  "blind_E": {
+    "film": {
+      "Ti": 0.3448275862068966,
+      "O": 0.6551724137931034
+    },
+    "Nt_1e15": 347.99999999999994,
+    "description": "unknown oxide film on a Si substrate",
+    "hidden": {
+      "psr_factor": 1.015,
+      "fwhm_keV": 15.5,
+      "offset_keV": 1.5,
+      "stopping_factor": 0.98
+    },
+    "psr_true": 316756585528.88367
+  },
+  "_note": "Truth for the blind tests. Thickness [nm] = Nt*1e15/n*1e7 with n used to make them: Au 5.90e22, Ag 5.86e22, Pt 6.62e22, AuAg 5.87e22, TiOx 8.7e22 atoms/cm^3."
+}
