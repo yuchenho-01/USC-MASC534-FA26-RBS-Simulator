@@ -1,0 +1,39 @@
+systematic,quantity,n_spectra,absolute_shift_pct,relative_spread_pct,max_abs_pct,source
+oxygen stopping: gas instead of solid,Au,46,-0.5995033467325467,0.14484535446307292,0.9732531547033907,real_data_results.csv
+resolution fixed at header value (16-17 keV) instead of fitted,Au,46,6.196377637891177,1.6663514159782675,8.25567465000927,real_data_results_fwhm_header.csv
+oxygen stopping: gas instead of solid,Fe_total,46,-0.7101848335754533,0.5644828013317461,2.1437871796952,real_data_results.csv
+resolution fixed at header value (16-17 keV) instead of fitted,Fe_total,46,-7.22430975458659,2.6967557823855675,11.932455273143939,real_data_results_fwhm_header.csv
+oxygen stopping: gas instead of solid,Fe,46,-1.007184185784547,0.8186941201975731,3.005319007870877,real_data_results.csv
+resolution fixed at header value (16-17 keV) instead of fitted,Fe,46,-10.305211765558756,3.9989588918191425,17.529995122882003,real_data_results_fwhm_header.csv
+oxygen stopping: gas instead of solid,SiO2,46,-8.728582823516488,0.32777772667939753,9.646084454806115,real_data_results.csv
+resolution fixed at header value (16-17 keV) instead of fitted,SiO2,46,5.071294607501669,1.9521185063841375,7.763095819720078,real_data_results_fwhm_header.csv
+oxygen stopping: gas instead of solid,O_Si,46,-10.749431142057887,0.5524040931074841,12.203580733814047,real_data_results.csv
+resolution fixed at header value (16-17 keV) instead of fitted,O_Si,46,6.229134391490444,2.7375711149840427,9.973315883094823,real_data_results_fwhm_header.csv
+oxide cap x0.75,Au,8,0.0638413424136633,0.13003564431095507,0.26787698267853877,real_data_cap_sensitivity.csv
+oxide cap x0.75,Fe_total,8,0.11868538392893063,1.1439285330264874,2.5418954827128193,real_data_cap_sensitivity.csv
+oxide cap x0.75,Fe,8,11.465389559045144,4.930768527267657,22.263743974483074,real_data_cap_sensitivity.csv
+oxide cap x0.75,O_Si,8,0.6680833986253367,1.0245381016595105,2.144544099478485,real_data_cap_sensitivity.csv
+oxide cap x1.25,Au,8,-0.07537244967106699,0.0943760061506043,0.1770190786902548,real_data_cap_sensitivity.csv
+oxide cap x1.25,Fe_total,8,-0.2566443967153956,0.3872551296903546,0.6348287368120431,real_data_cap_sensitivity.csv
+oxide cap x1.25,Fe,8,-11.579119344114467,3.6597981950767324,18.81658871243794,real_data_cap_sensitivity.csv
+oxide cap x1.25,O_Si,8,-0.5620013854073,0.7351584144838668,1.6590311584441686,real_data_cap_sensitivity.csv
+screening,Au,5,1.3320630002185263,0.15541932410170956,1.5380020121859683,caseA_variants.csv
+screening,Fe_total,5,-0.34737179241093097,0.7462171796670752,1.3073068426172285,caseA_variants.csv
+screening,Fe,5,-0.43723573814173244,1.0154097916218054,1.8004079648534788,caseA_variants.csv
+screening,O_Si,5,-0.661702762017562,0.7462274942711465,1.8740429068501485,caseA_variants.csv
+screening + rough Au,Au,5,0.5258117439255949,0.2621369404882676,0.9129815714763012,caseA_variants.csv
+screening + rough Au,Fe_total,5,-0.36672688012355126,0.3760950209362885,0.8562674800633441,caseA_variants.csv
+screening + rough Au,Fe,5,-0.476078340134265,0.5278985390051875,1.303841815792095,caseA_variants.csv
+screening + rough Au,O_Si,5,-1.9681548285082435,1.261487593785227,3.1574565695977608,caseA_variants.csv
+screening + Au/Cr intermixing,Au,5,1.3933413799842675,0.12515322902762271,1.5298811265425538,caseA_variants.csv
+screening + Au/Cr intermixing,Fe_total,5,-0.025900534642206985,0.542689371917738,0.8655031464692375,caseA_variants.csv
+screening + Au/Cr intermixing,Fe,5,0.003558768287466041,0.7195148500880957,1.1186100841940938,caseA_variants.csv
+screening + Au/Cr intermixing,O_Si,5,-1.3166390855893486,0.6610984738245426,2.216900498244845,caseA_variants.csv
+screening + Fe/Au intermixing,Au,5,1.3494730277701317,0.13146591566312948,1.5372915376134832,caseA_variants.csv
+screening + Fe/Au intermixing,Fe_total,5,-0.3428886098703199,0.7523895793916039,1.2464757969364304,caseA_variants.csv
+screening + Fe/Au intermixing,Fe,5,-0.43119179460541446,1.0168449401455903,1.7166321475902468,caseA_variants.csv
+screening + Fe/Au intermixing,O_Si,5,-0.4434908831019069,1.1328380046579498,1.8603576463046334,caseA_variants.csv
+stopping power x1.04 (dose from substrate),Au,0,4.0,0.0,4.0,"common scale factor (synthetic studies, artifacts_matrix.csv)"
+stopping power x1.04 (dose from substrate),Fe_total,0,4.0,0.0,4.0,"common scale factor (synthetic studies, artifacts_matrix.csv)"
+dose from charge x1.03,Au,0,3.0,0.0,3.0,"common scale factor (synthetic studies, artifacts_matrix.csv)"
+dose from charge x1.03,Fe_total,0,3.0,0.0,3.0,"common scale factor (synthetic studies, artifacts_matrix.csv)"
