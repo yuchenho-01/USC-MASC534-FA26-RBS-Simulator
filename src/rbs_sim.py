@@ -48,12 +48,28 @@ def kinematic_factor(M1, M2, theta_deg):
     return ((root + M1 * np.cos(th)) / (M1 + M2))**2
 
 
-def rutherford_cross_section(E_eV, Z1, M1, Z2, M2, theta_deg):
-    """Differential cross section dsigma/dOmega [cm^2/sr], lab frame."""
+def screening_factor_lecuyer(E_eV, Z1, M1, Z2, M2):
+    """Electron-screening factor of L'Ecuyer et al. (1979): sigma / sigma_Rutherford = 1 - 0.049 Z1 Z2^(4/3) / E_cm[keV].
+    Valid for scattering angles 90-180 deg and only when E_cm is much larger than 0.049 Z1 Z2^(4/3) keV.
+    E_cm = E_lab * M2 / (M1 + M2)."""
+    E_cm_keV = E_eV * 1e-3 * M2 / (M1 + M2)
+    return 1.0 - 0.049 * Z1 * Z2**(4.0 / 3.0) / E_cm_keV
+
+
+def rutherford_cross_section(E_eV, Z1, M1, Z2, M2, theta_deg, screening=None):
+    """Differential cross section dsigma/dOmega [cm^2/sr], lab frame.
+    screening=None: pure Rutherford (default, unchanged).  screening="lecuyer": multiplied by the L'Ecuyer factor."""
     th = np.radians(theta_deg)
     s = np.sqrt(1.0 - ((M1 / M2) * np.sin(th))**2)
     a = (Z1 * Z2 * E2 / (4.0 * E_eV))**2                       # nm^2
-    return a * 4.0 / np.sin(th)**4 * (s + np.cos(th))**2 / s * 1e-14
+    sigma = a * 4.0 / np.sin(th)**4 * (s + np.cos(th))**2 / s * 1e-14
+    if screening is None:
+        return sigma
+    if screening == "lecuyer":
+        if theta_deg < 90.0:
+            raise ValueError("The L'Ecuyer screening factor is only valid for scattering angles of 90-180 deg")
+        return sigma * screening_factor_lecuyer(E_eV, Z1, M1, Z2, M2)
+    raise ValueError(f"unknown screening model: {screening!r}")
 
 
 STOPPING_TABLES = {}   # symbol -> (E [eV] ascending, eps [eV cm^2/atom]); overrides Bethe when present
@@ -120,8 +136,9 @@ def _eps_mix(E, comp):
 
 # ---------------- simulator ----------------
 def simulate(E0_keV=2000.0, theta_deg=170.0, layers=None, Q_uC=10.0, solid_angle_msr=5.0,
-             alpha_deg=0.0, dz_nm=1.0, bin_keV=1.0):
+             alpha_deg=0.0, dz_nm=1.0, bin_keV=1.0, screening=None):
     """Return dict with detected-energy axis [keV], counts per channel and diagnostics.
+    screening: None (pure Rutherford, default) or "lecuyer".
     Geometry (IBM): alpha = incidence angle from surface normal, beta = 180 - theta - alpha = exit angle."""
     ions = Q_uC * 1e-6 / (Z_HE * QE)
     omega = solid_angle_msr * 1e-3
@@ -161,7 +178,7 @@ def simulate(E0_keV=2000.0, theta_deg=170.0, layers=None, Q_uC=10.0, solid_angle
         Ec = 0.5 * (Eb[i] + Eb[i + 1])
         for sym, f in comp.items():
             Z2, M2, _ = ELEMENTS[sym]
-            c = ions * omega * rutherford_cross_section(Ec, Z_HE, M_HE, Z2, M2, theta_deg) * N * f * dz / cos_a
+            c = ions * omega * rutherford_cross_section(Ec, Z_HE, M_HE, Z2, M2, theta_deg, screening=screening) * N * f * dz / cos_a
             lo, hi = Eout[sym][i + 1], Eout[sym][i]
             if hi > lo and lo > E_MIN:
                 ov = np.clip(np.minimum(hi, edges[1:]) - np.maximum(lo, edges[:-1]), 0, None)
