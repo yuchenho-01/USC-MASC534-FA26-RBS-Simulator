@@ -41,14 +41,18 @@ def read_astar(path):
     return np.array(E)[o], np.array(S)[o]
 
 
-def solid_oxygen():
-    """E [MeV] and eps_O(solid) [eV cm^2 / atom] from ASTAR SiO2 minus Si, Bragg additivity."""
+def solid_oxygen(scale=1.0):
+    """E [MeV] and eps_O(solid) [eV cm^2 / atom] from ASTAR SiO2 minus Si, Bragg additivity.
+    scale = 1: use the ASTAR-derived gas-solid difference as it is.  scale < 1 shrinks the difference towards the gas value
+    (sensitivity test, e.g. 0.5 if measurements show a smaller chemical effect than the ASTAR tables imply)."""
     E, S = read_astar(os.path.join(HERE, "data", "SiO2_ASTAR.txt"))
     keep = (E >= 0.2) & (E <= 5.0)
     E, S = E[keep], S[keep]
     eps_sio2 = S * M_SIO2 / NA * 1e6                     # eV cm^2 per SiO2 formula unit
     eps_si = R.stopping_cross_section(E * 1e6, "Si")     # Si ASTAR table (already loaded)
-    return E, (eps_sio2 - eps_si) / 2.0
+    eps_solid = (eps_sio2 - eps_si) / 2.0
+    eps_gas = R.stopping_cross_section(E * 1e6, "O")
+    return E, eps_gas - scale * (eps_gas - eps_solid)
 
 
 def run(use_solid, tab, t_nm, E0, theta, si_nm=500.0):
@@ -69,13 +73,17 @@ def main():
     ap.add_argument("--thickness", type=float, default=100.0, help="SiO2 thickness, nm")
     ap.add_argument("--E0", type=float, default=2000.0, help="He energy, keV")
     ap.add_argument("--theta", type=float, default=170.0, help="scattering angle, deg")
+    ap.add_argument("--effect-scale", type=float, default=1.0,
+                    help="multiply the ASTAR-derived gas-solid difference by this factor (default 1; sensitivity test, e.g. 0.5)")
     a = ap.parse_args()
 
     loaded = R.load_astar_folder()
     if not {"O", "Si"} <= set(loaded) or not os.path.exists(os.path.join(HERE, "data", "SiO2_ASTAR.txt")):
         raise SystemExit("Need data/O_ASTAR.txt, data/Si_ASTAR.txt and data/SiO2_ASTAR.txt next to this script.")
 
-    Es, eps_s = solid_oxygen()
+    Es, eps_s = solid_oxygen(a.effect_scale)
+    if a.effect_scale != 1.0:
+        print("NOTE: gas-solid difference scaled by %g (sensitivity test)" % a.effect_scale)
     tab = (Es, eps_s)
 
     print("Oxygen stopping cross section, eV/(1e15 atoms/cm2)")
@@ -122,7 +130,7 @@ def main():
     ax[2].set_ylabel("solid - gas (counts / keV)")
     ax[2].set_title("(c) difference")
     fig.tight_layout()
-    out = os.path.join(HERE, "artifact_oxygen_phase.png")
+    out = os.path.join(HERE, "artifact_oxygen_phase.png" if a.effect_scale == 1.0 else "artifact_oxygen_phase_scale%g.png" % a.effect_scale)
     fig.savefig(out, dpi=150)
     print("saved", out)
 
