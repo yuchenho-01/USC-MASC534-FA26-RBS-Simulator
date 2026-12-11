@@ -9,7 +9,7 @@
 
 ## 1. Overview
 
-Rutherford backscattering spectrometry (RBS) determines the composition and depth distribution of elements in a thin film from the energy spectrum of light ions (typically 0.5-4 MeV He) scattered backwards from the sample [1]. A simulator that calculates the spectrum from an assumed sample is needed both to plan experiments and to interpret measured spectra. This section documents the forward simulator `src/rbs_sim.py` (single scattering, Rutherford cross section, tabulated stopping power, Bragg additivity), its validation, and two studies of physical effects that a user of RBS software may not notice: the stopping power of oxygen in a solid oxide compared with the gas value (A1) and electron screening of the Rutherford cross section (A2). An optional study (Case B) asks whether surface roughness can mimic La diffusion in a LaAlO$_3$/SrTiO$_3$ film. For each effect we answer three questions: how the spectrum changes, which wrong interpretation can result, and how large the resulting change in the extracted parameter is. The results are compared with the literature on software and database intercomparisons, gas-versus-solid stopping power, screening and plural scattering.
+Rutherford backscattering spectrometry (RBS) determines the composition and depth distribution of elements in a thin film from the energy spectrum of light ions (typically 0.5-4 MeV He) scattered backwards from the sample [1]. A simulator that calculates the spectrum from an assumed sample is needed both to plan experiments and to interpret measured spectra. This section documents the forward simulator `src/rbs_sim.py` (single scattering, Rutherford cross section, tabulated stopping power, Bragg additivity), its validation, and two studies of physical effects that a user of RBS software may not notice: the stopping power of oxygen in a solid oxide compared with the gas value (A1) and electron screening of the Rutherford cross section (A2). An optional study (Case B) asks whether surface roughness can mimic La diffusion in a LaAlO<sub>3</sub>/SrTiO<sub>3</sub> film. For each effect we answer three questions: how the spectrum changes, which wrong interpretation can result, and how large the resulting change in the extracted parameter is. The results are compared with the literature on software and database intercomparisons, gas-versus-solid stopping power, screening and plural scattering.
 
 ## 2. Introduction: physical background
 
@@ -17,19 +17,19 @@ Three physical ingredients determine an RBS spectrum: the kinematics of the coll
 
 **Kinematics.** An ion of mass $M_1$ and energy $E_0$ that scatters through the laboratory angle $\theta$ from a target atom of mass $M_2$ at rest leaves with the energy $E_1 = K E_0$ [1], where
 
-$$K = \left[\frac{M_1\cos\theta + \sqrt{M_2^2 - M_1^2\sin^2\theta}}{M_1+M_2}\right]^2 . \tag{1}$$
+$$K = \left[\frac{M_1\cos\theta + \sqrt{M_2^2 - M_1^2\sin^2\theta}}{M_1+M_2}\right]^2 . \qquad (1)$$
 
-$K$ is dimensionless, the masses are in atomic mass units and the energies in keV. Heavier targets give larger $K$, and $K$ changes steeply with $M_2$ for light targets, so the mass resolution is best for light elements [1]. For $^4$He at $\theta = 170^\circ$ our code gives $K_\mathrm{C} = 0.2526$, $K_\mathrm{O} = 0.3625$, $K_\mathrm{Si} = 0.5657$, $K_\mathrm{Cu} = 0.7785$ and $K_\mathrm{Au} = 0.9225$. The oxygen signal therefore leaves the sample at only about $0.36\,E_0$, which makes the low-energy stopping power of oxygen important (Sec. 4.3).
+$K$ is dimensionless, the masses are in atomic mass units and the energies in keV. Heavier targets give larger $K$, and $K$ changes steeply with $M_2$ for light targets, so the mass resolution is best for light elements [1]. For <sup>4</sup>He at $\theta = 170^\circ$ our code gives $K_\mathrm{C} = 0.2526$, $K_\mathrm{O} = 0.3625$, $K_\mathrm{Si} = 0.5657$, $K_\mathrm{Cu} = 0.7785$ and $K_\mathrm{Au} = 0.9225$. The oxygen signal therefore leaves the sample at only about $0.36\,E_0$, which makes the low-energy stopping power of oxygen important (Sec. 4.3).
 
 **Cross section.** The Rutherford cross section is proportional to $(Z_1 Z_2 / E)^2$ and to $1/\sin^4(\theta/2)$ in the centre-of-mass frame; its laboratory form is Eq. (7) of Ref. [1]. It assumes point nuclei. At low energy it is reduced by electron screening (Sec. 4.4), and at high energy the nuclear force causes deviations. Bozoian's rule of thumb, quoted in [1], gives the energy above which the deviation exceeds 4 %,
 
-$$E_\mathrm{NR}\,[\mathrm{MeV}] = \frac{M_1+M_2}{M_2}\,\frac{Z_1 Z_2}{8}\qquad (Z_1>1), \tag{2}$$
+$$E_\mathrm{NR}\,[\mathrm{MeV}] = \frac{M_1+M_2}{M_2}\,\frac{Z_1 Z_2}{8}\qquad (Z_1>1), \qquad (2)$$
 
 and Ref. [1] warns that errors of up to 500 keV are possible. Applying Eq. (2) to He gives about 2.5 MeV for O, 4.0 MeV for Si, 9.9 MeV for Sr and 14.7 MeV for La (our calculation). Our default beam energy of 2 MeV is below the estimated threshold for O, but a 3 MeV beam would not be.
 
-**Stopping power.** The ion loses energy to target electrons (electronic stopping, dominant at RBS energies) and to target nuclei. The electronic stopping power rises to a maximum and then decreases with energy [1]. We use the stopping cross section $\varepsilon$ in eV/(10$^{15}$ atoms/cm$^2$). In a compound, Bragg's rule adds the contributions of the elements [1],
+**Stopping power.** The ion loses energy to target electrons (electronic stopping, dominant at RBS energies) and to target nuclei. The electronic stopping power rises to a maximum and then decreases with energy [1]. We use the stopping cross section $\varepsilon$ in eV/(10<sup>15</sup> atoms/cm<sup>2</sup>). In a compound, Bragg's rule adds the contributions of the elements [1],
 
-$$\varepsilon_\mathrm{compound} = \sum_i c_i\,\varepsilon_i , \tag{3}$$
+$$\varepsilon_\mathrm{compound} = \sum_i c_i\,\varepsilon_i , \qquad (3)$$
 
 where $c_i$ is the atomic fraction of element $i$. Mayer [1] reports that deviations from Bragg's rule are largest near the stopping maximum and for solid oxides, nitrides and hydrocarbons, of the order of 10-20 %, and that they fall below 2 % for compounds of heavy atoms.
 
@@ -49,7 +49,7 @@ where $c_i$ is the atomic fraction of element $i$. Mayer [1] reports that deviat
 |---|---|---|---|
 | `E0_keV` | beam energy | keV | 2000 |
 | `theta_deg` | scattering angle | degrees | 170 |
-| `layers` | list of `Layer(comp, thickness_nm, n_cm3)`: atom fractions, thickness, atomic density | -, nm, atoms/cm$^3$ | required |
+| `layers` | list of `Layer(comp, thickness_nm, n_cm3)`: atom fractions, thickness, atomic density | -, nm, atoms/cm<sup>3</sup> | required |
 | `Q_uC` | collected charge | $\mu$C | 10 |
 | `solid_angle_msr` | detector solid angle | msr | 5 |
 | `alpha_deg` | angle of incidence from the surface normal (IBM geometry; exit angle $\beta = 180^\circ - \theta - \alpha$) | degrees | 0 |
@@ -61,7 +61,7 @@ The function returns a dictionary with the detected-energy axis `E_keV`, the cou
 
 ### 3.3 Installation and use
 
-Python 3.9 or later with `numpy` and `matplotlib` is needed. The stopping-power tables must be pasted from NIST ASTAR (helium ions) into `src/data/<Symbol>_ASTAR.txt` (energy in MeV in column 1, electronic stopping power in MeV cm$^2$/g in column 2); `load_astar_folder()` reads all tables that are present. A minimal example:
+Python 3.9 or later with `numpy` and `matplotlib` is needed. The stopping-power tables must be pasted from NIST ASTAR (helium ions) into `src/data/<Symbol>_ASTAR.txt` (energy in MeV in column 1, electronic stopping power in MeV cm<sup>2</sup>/g in column 2); `load_astar_folder()` reads all tables that are present. A minimal example:
 
 ```python
 from rbs_sim import *
@@ -78,7 +78,7 @@ r = simulate(2000, 170, sample)              # 2 MeV He, 170 deg
 
 ![Ideal RBS spectra of Au on Si](rbs_demo.png)
 
-**Fig. 1.** Ideal spectra from `src/demo.py` (NIST ASTAR stopping power where available): (a) 50 nm Au on Si, 2 MeV, 170$^\circ$, with the elements separated and the edges $K E_0$ marked; (b) film thickness (20, 50, 100 nm Au); (c) beam energy (1.5, 2.0, 2.5 MeV); (d) scattering angle (130$^\circ$, 150$^\circ$, 170$^\circ$).
+**Fig. 1.** Ideal spectra from `src/demo.py` (NIST ASTAR stopping power where available): (a) 50 nm Au on Si, 2 MeV, 170°, with the elements separated and the edges $K E_0$ marked; (b) film thickness (20, 50, 100 nm Au); (c) beam energy (1.5, 2.0, 2.5 MeV); (d) scattering angle (130°, 150°, 170°).
 
 ### 3.5 Reproducing the results
 
@@ -109,16 +109,16 @@ python3 artifact_caseB.py           # Case B: writes artifact_caseB.png (options
 
 ### 4.1 Model validation
 
-`check.py` compares the simulator with analytical results (Table 2). The checks use He at 2 MeV and 170$^\circ$ unless stated otherwise.
+`check.py` compares the simulator with analytical results (Table 2). The checks use He at 2 MeV and 170° unless stated otherwise.
 
 **Table 2.** Validation of the forward simulator (output of `check.py` with the ASTAR tables of the repository).
 
 | Check | Simulator | Reference | Result |
 |---|---|---|---|
 | Kinematic factor, forward direction ($\theta = 0^\circ$), Si | 1.0000 | 1 (exact limit) | agrees |
-| Kinematic factor, 170$^\circ$: C, Si, Cu, Au | 0.2526, 0.5657, 0.7785, 0.9225 | Eq. (1) | by construction |
-| Au edge energy, 50 nm Au on Si (2 MeV, 170$^\circ$) | 1845.0 keV | $K E_0$ = 1845.0 keV | agrees |
-| Rutherford cross section, Au (2 MeV, 170$^\circ$) | $8.2055 \times 10^{-24}$ cm$^2$/sr | $8.2126 \times 10^{-24}$ cm$^2$/sr (heavy-target limit, $1.296\,(Z_1 Z_2/E_\mathrm{MeV})^2/\sin^4(\theta/2)$ mb/sr) | ratio 0.9991 |
+| Kinematic factor, 170°: C, Si, Cu, Au | 0.2526, 0.5657, 0.7785, 0.9225 | Eq. (1) | by construction |
+| Au edge energy, 50 nm Au on Si (2 MeV, 170°) | 1845.0 keV | $K E_0$ = 1845.0 keV | agrees |
+| Rutherford cross section, Au (2 MeV, 170°) | $8.2055 \times 10^{-24}$ cm<sup>2</sup>/sr | $8.2126 \times 10^{-24}$ cm<sup>2</sup>/sr (heavy-target limit, $1.296\,(Z_1 Z_2/E_\mathrm{MeV})^2/\sin^4(\theta/2)$ mb/sr) | ratio 0.9991 |
 | Au signal width, 50 nm Au on Si | 66.17 keV | 65.77 keV (stopping power at the surface energies) | $+0.6$ % |
 | Au counts, 50 nm Au on Si | $3.8415 \times 10^{5}$ | $3.7771 \times 10^{5}$ (cross section at $E_0$ for the whole film) | ratio 1.0170 |
 | Convergence with slab thickness (1 nm against 0.5 nm) | - | - | ratio of total counts 1.00000 |
@@ -127,7 +127,7 @@ The small difference of the cross section from the heavy-target limit is expecte
 
 ### 4.2 Comparison with other software and databases
 
-**Software to software.** Barradas *et al.* [4] compared seven ion-beam-analysis codes on identical inputs: DEPTH, GISA, DataFurnace (NDF), RBX, RUMP, SIMNRA and the Monte Carlo code MCERD. The reference RBS case was Si / 200 nm SiO$_2$ / 50 nm Au with 1.5 MeV He, 150$^\circ$ scattering and 16 keV FWHM resolution.
+**Software to software.** Barradas *et al.* [4] compared seven ion-beam-analysis codes on identical inputs: DEPTH, GISA, DataFurnace (NDF), RBX, RUMP, SIMNRA and the Monte Carlo code MCERD. The reference RBS case was Si / 200 nm SiO<sub>2</sub> / 50 nm Au with 1.5 MeV He, 150° scattering and 16 keV FWHM resolution.
 
 **Table 3.** Main findings of Ref. [4].
 
@@ -137,7 +137,7 @@ The small difference of the cross section from the heavy-target limit is expecte
 | Agreement | With the same databases, yields and heights of the reference RBS spectrum agree to 0.12-0.26 % (standard deviation) and edge positions to 0.1-0.7 keV. |
 | Source of differences | The largest differences come from the databases (stopping power and cross section), not from the algorithms. |
 | Screening | For Sb in Si at 1.5 MeV the correction is 1.3 % of the yield, and the L'Ecuyer and Andersen formulations differ by only 0.04 %. |
-| Real data | For Sb-implanted Si (certified fluence $48.1 \times 10^{15}$ atoms/cm$^2$) codes with SRIM03 stopping agree with the certified value to $-0.18$ % on average. |
+| Real data | For Sb-implanted Si (certified fluence $48.1 \times 10^{15}$ atoms/cm<sup>2</sup>) codes with SRIM03 stopping agree with the certified value to $-0.18$ % on average. |
 | Plural scattering | Double scattering adds about 0.25 % to the Si yield in this geometry. |
 | Roughness | The roughness type is "difficult, and sometimes impossible" to determine from RBS alone. |
 
@@ -158,13 +158,13 @@ For elemental gases the 0.1-1.0 MeV/u values are $0.3 \pm 3.6$ % (ICRU 49) and $
 
 ### 4.3 Artifact A1: stopping power of oxygen, gas versus solid
 
-**Assumption in `rbs_sim`.** The default stopping power of oxygen is the NIST ASTAR table for elemental oxygen [7]. The ASTAR composition page for this material lists a density of $1.33151\times10^{-3}$ g/cm$^3$ and a mean excitation energy of 95 eV, so the table is that of gaseous O$_2$ (the header of our downloaded file states only "OXYGEN"; the density was checked on the NIST page on 2026-12-09). The effect below is the difference between two tabulated data sets, the ASTAR oxygen (gas) table and the oxygen value deduced from the ASTAR tables of SiO$_2$ and Si. Oxygen in an oxide is bound in a solid, and the stopping cross section of a bound atom can be lower. As an estimate of the solid value we use Bragg additivity on the ASTAR tables of SiO$_2$ and Si (SiO$_2$ = 1 Si + 2 O):
+**Assumption in `rbs_sim`.** The default stopping power of oxygen is the NIST ASTAR table for elemental oxygen [7]. The ASTAR composition page for this material lists a density of $1.33151\times10^{-3}$ g/cm<sup>3</sup> and a mean excitation energy of 95 eV, so the table is that of gaseous O<sub>2</sub> (the header of our downloaded file states only "OXYGEN"; the density was checked on the NIST page on 2026-12-09). The effect below is the difference between two tabulated data sets, the ASTAR oxygen (gas) table and the oxygen value deduced from the ASTAR tables of SiO<sub>2</sub> and Si. Oxygen in an oxide is bound in a solid, and the stopping cross section of a bound atom can be lower. As an estimate of the solid value we use Bragg additivity on the ASTAR tables of SiO<sub>2</sub> and Si (SiO<sub>2</sub> = 1 Si + 2 O):
 
-$$\varepsilon_\mathrm{O}^\mathrm{solid}(E) = \frac{\varepsilon_{\mathrm{SiO_2}}(E) - \varepsilon_\mathrm{Si}(E)}{2} . \tag{4}$$
+$$\varepsilon_\mathrm{O}^\mathrm{solid}(E) = \frac{\varepsilon_{\mathrm{SiO_2}}(E) - \varepsilon_\mathrm{Si}(E)}{2} . \qquad (4)$$
 
 The value is an estimate derived from two tabulated quantities and inherits their uncertainty.
 
-**Table 5.** Stopping cross section of oxygen for He, in eV/(10$^{15}$ atoms/cm$^2$).
+**Table 5.** Stopping cross section of oxygen for He, in eV/(10<sup>15</sup> atoms/cm<sup>2</sup>).
 
 | $E$ (MeV) | gas | solid | solid/gas |
 |---|---|---|---|
@@ -174,9 +174,9 @@ The value is an estimate derived from two tabulated quantities and inherits thei
 | 2.0 | 35.31 | 34.16 | 0.968 |
 | 2.5 | 30.92 | 29.39 | 0.950 |
 
-**Table 6.** SiO$_2$ layer on Si (500 nm Si substrate in the simulation), spectra simulated with gas-phase and solid-phase oxygen data.
+**Table 6.** SiO<sub>2</sub> layer on Si (500 nm Si substrate in the simulation), spectra simulated with gas-phase and solid-phase oxygen data.
 
-| SiO$_2$ thickness | $E_0$ (keV) | $\theta$ (deg) | O-signal width, gas → solid (keV) | solid/gas | Si edge shift (keV) | O yield, solid/gas | thickness error if gas data are used |
+| SiO<sub>2</sub> thickness | $E_0$ (keV) | $\theta$ (deg) | O-signal width, gas → solid (keV) | solid/gas | Si edge shift (keV) | O yield, solid/gas | thickness error if gas data are used |
 |---|---|---|---|---|---|---|---|
 | 100 nm | 2000 | 170 | 45.59 → 41.07 | 0.901 | +3.4 | 0.9997 | $-9.9$ % |
 | 100 nm | 1700 | 165 | 47.07 → 42.17 | 0.896 | +4.4 | 0.9995 | $-10.4$ % |
@@ -184,17 +184,17 @@ The value is an estimate derived from two tabulated quantities and inherits thei
 
 ![Oxygen stopping power, gas versus solid](artifact_oxygen_phase.png)
 
-**Fig. 2.** (a) Oxygen stopping cross section for the gas table and for the solid estimate of Eq. (4). (b) Simulated spectrum of 100 nm SiO$_2$ on Si (2 MeV He, 170$^\circ$) with each assumption; the small step near 700 keV is the oxygen signal. (c) Difference of the two spectra.
+**Fig. 2.** (a) Oxygen stopping cross section for the gas table and for the solid estimate of Eq. (4). (b) Simulated spectrum of 100 nm SiO<sub>2</sub> on Si (2 MeV He, 170°) with each assumption; the small step near 700 keV is the oxygen signal. (c) Difference of the two spectra.
 
 1. **Effect on the spectrum.** With solid-phase data the O signal is about 10 % narrower and the Si edge below the oxide moves up by 0.7-4.4 keV, while the O yield changes by less than 0.05 %.
 2. **Wrong interpretation.** An analyst who interprets the spectrum of a solid oxide with gas-phase data underestimates the oxide thickness, because the same energy width is attributed to a thinner layer. The areal density obtained from the yield is unaffected, so the apparent density of the oxide is overestimated by about 11-12 %.
 3. **Size.** The thickness error is $-9.8$ % to $-10.4$ % for the conditions in Table 6 and does not depend on the layer thickness, since the width is proportional to it. It is larger than the 3 % difference at 2 MeV because the backscattered O ions leave the sample with only about 0.7 MeV, where the solid/gas ratio is about 0.8.
 
-**Literature support.** The quantity compared here is the one that Bauer *et al.* [9] call the chemical effect in oxides. They define the solid-oxygen stopping cross section of an oxide X$_m$O$_n$ as $(\varepsilon_{X_mO_n} - m\,\varepsilon_X)/n$, the construction of Eq. (4), and note that for oxygen not only the chemical environment but also the physical state changes when it is incorporated into a solid oxide. Their measured chemical effect is largest for He near 370 keV, reaches up to 8-9 % of the stopping cross section of SiO$_2$ and Al$_2$O$_3$, becomes smaller towards higher energy, and has an experimental uncertainty of about $\pm 5$ %. They conclude that the effect is smaller for He than for protons but not negligible, so analysis that assumes simple Bragg additivity carries a systematic error [9]. This agrees with the deviations of 10-20 % for solid oxides given in [1]. The data of [9] extend to about 1 MeV. This covers the relevant range, because the oxygen signal is carried by ions that leave the sample with $K_\mathrm{O} E_0$, about 0.7 MeV for a 2 MeV beam and 0.36 MeV for a 1 MeV beam.
+**Literature support.** The quantity compared here is the one that Bauer *et al.* [9] call the chemical effect in oxides. They define the solid-oxygen stopping cross section of an oxide X<sub>m</sub>O<sub>n</sub> as $(\varepsilon_{X_mO_n} - m\,\varepsilon_X)/n$, the construction of Eq. (4), and note that for oxygen not only the chemical environment but also the physical state changes when it is incorporated into a solid oxide. Their measured chemical effect is largest for He near 370 keV, reaches up to 8-9 % of the stopping cross section of SiO<sub>2</sub> and Al<sub>2</sub>O<sub>3</sub>, becomes smaller towards higher energy, and has an experimental uncertainty of about $\pm 5$ %. They conclude that the effect is smaller for He than for protons but not negligible, so analysis that assumes simple Bragg additivity carries a systematic error [9]. This agrees with the deviations of 10-20 % for solid oxides given in [1]. The data of [9] extend to about 1 MeV. This covers the relevant range, because the oxygen signal is carried by ions that leave the sample with $K_\mathrm{O} E_0$, about 0.7 MeV for a 2 MeV beam and 0.36 MeV for a 1 MeV beam.
 
-**Energy dependence.** The ratio of the solid to the gas stopping cross section is 0.77 (0.5 MeV), 0.83 (1.0 MeV), 0.93 (1.5 MeV), 0.97 (2.0 MeV) and 0.95 (2.5 MeV). The thickness error for 100 nm SiO$_2$ on Si is $-9.9$ % for a 2 MeV beam and $-13.6$ % for a 1 MeV beam (`--E0 1000`), growing towards low energy as in [9].
+**Energy dependence.** The ratio of the solid to the gas stopping cross section is 0.77 (0.5 MeV), 0.83 (1.0 MeV), 0.93 (1.5 MeV), 0.97 (2.0 MeV) and 0.95 (2.5 MeV). The thickness error for 100 nm SiO<sub>2</sub> on Si is $-9.9$ % for a 2 MeV beam and $-13.6$ % for a 1 MeV beam (`--E0 1000`), growing towards low energy as in [9].
 
-**Comparison with the measured effect.** `check_chemical_effect.py` converts the ASTAR tables into the quantity of [9]. The gas-solid difference derived from ASTAR (SiO$_2$ minus Si, with ASTAR gaseous oxygen) is $\Delta\varepsilon/\varepsilon_{\mathrm{SiO_2}}$ = 18.4 % (0.3 MeV), 16.4 % (0.4), 15.2 % (0.5), 13.6 % (0.7), 11.9 % (1.0), 4.4 % (1.5), 2.0 % (2.0) and 3.0 % (2.5 MeV); for oxygen alone, $(\varepsilon_\mathrm{O,gas} - \varepsilon_\mathrm{O,sol})/\varepsilon_\mathrm{O,gas}$ is 28 % at 0.3 MeV, 17 % at 1.0 MeV and 3 % at 2.0 MeV. Bauer *et al.* measured a maximum of 8-9 % near 0.37 MeV. The ASTAR-derived difference is therefore about twice the measured chemical effect at 0.4 MeV, shows no maximum near 0.37 MeV, and drops abruptly between 1.0 and 1.5 MeV, which suggests that the SiO$_2$ and the elemental tables are not built in the same way over the whole energy range (not investigated). **The thickness errors above should therefore be read as the size of the difference between two ASTAR-based assumptions and as an upper estimate of the physical gas-solid effect.** If the physical effect is only half as large (`--E0 1000 --effect-scale 0.5`), the 1 MeV thickness error is $-6.8$ % instead of $-13.6$ % (O-signal width 42.18 keV instead of 39.10 keV for the full ASTAR-derived difference and 45.26 keV for gas data). The thickness error for 100 nm SiO$_2$ at 1 MeV therefore lies between about $-7$ % and $-14$ %.
+**Comparison with the measured effect.** `check_chemical_effect.py` converts the ASTAR tables into the quantity of [9]. The gas-solid difference derived from ASTAR (SiO<sub>2</sub> minus Si, with ASTAR gaseous oxygen) is $\Delta\varepsilon/\varepsilon_{\mathrm{SiO_2}}$ = 18.4 % (0.3 MeV), 16.4 % (0.4), 15.2 % (0.5), 13.6 % (0.7), 11.9 % (1.0), 4.4 % (1.5), 2.0 % (2.0) and 3.0 % (2.5 MeV); for oxygen alone, $(\varepsilon_\mathrm{O,gas} - \varepsilon_\mathrm{O,sol})/\varepsilon_\mathrm{O,gas}$ is 28 % at 0.3 MeV, 17 % at 1.0 MeV and 3 % at 2.0 MeV. Bauer *et al.* measured a maximum of 8-9 % near 0.37 MeV. The ASTAR-derived difference is therefore about twice the measured chemical effect at 0.4 MeV, shows no maximum near 0.37 MeV, and drops abruptly between 1.0 and 1.5 MeV, which suggests that the SiO<sub>2</sub> and the elemental tables are not built in the same way over the whole energy range (not investigated). **The thickness errors above should therefore be read as the size of the difference between two ASTAR-based assumptions and as an upper estimate of the physical gas-solid effect.** If the physical effect is only half as large (`--E0 1000 --effect-scale 0.5`), the 1 MeV thickness error is $-6.8$ % instead of $-13.6$ % (O-signal width 42.18 keV instead of 39.10 keV for the full ASTAR-derived difference and 45.26 keV for gas data). The thickness error for 100 nm SiO<sub>2</sub> at 1 MeV therefore lies between about $-7$ % and $-14$ %.
 
 **Limitations.** The solid value is an estimate, and ASTAR energy grids are coarse near 1-1.5 MeV, so differences of a few percent should not be over-interpreted. The comparison rests on one experimental study [9]. In the simulation the Si substrate is only 500 nm thick, so the O signal sits on an artificially empty background. For a 20 nm layer the O signal is only 8-9 keV wide, below typical detector resolutions of 10-20 keV, so the effect can only be observed in thicker oxides.
 
@@ -202,9 +202,9 @@ The value is an estimate derived from two tabulated quantities and inherits thei
 
 **Assumption in `rbs_sim`.** By default the cross section is the pure Rutherford cross section for point nuclei. Screening of the nuclear charge by the electrons reduces it, most strongly at low energy and for heavy targets. We implemented the correction of L'Ecuyer *et al.* [3] as an optional switch (`screening="lecuyer"`, default `None`, so that all earlier results are unchanged):
 
-$$\frac{\sigma}{\sigma_\mathrm{R}} = 1 - \frac{0.049\, Z_1 Z_2^{4/3}}{E_\mathrm{CM}\ [\mathrm{keV}]},\qquad E_\mathrm{CM} = E_\mathrm{lab}\,\frac{M_2}{M_1+M_2}. \tag{5}$$
+$$\frac{\sigma}{\sigma_\mathrm{R}} = 1 - \frac{0.049\, Z_1 Z_2^{4/3}}{E_\mathrm{CM}\ [\mathrm{keV}]},\qquad E_\mathrm{CM} = E_\mathrm{lab}\,\frac{M_2}{M_1+M_2}. \qquad (5)$$
 
-The formula comes from a classical-scattering treatment of a screened nuclear potential (Lenz-Jensen/Thomas-Fermi) in which quadratic terms in the small quantity $0.049\,Z_1 Z_2^{4/3}/E_\mathrm{CM}$ are neglected, so it should only be used when this correction is small. In the original paper the factor does not depend on the scattering angle [3]. Mayer [1] recommends it for scattering angles above 90$^\circ$ and points out that it underestimates the correction for smaller angles, where the angle-dependent form of Andersen *et al.* should be used. The scattering angles used here (150$^\circ$ and 170$^\circ$) are above 90$^\circ$, and the code refuses smaller angles. L'Ecuyer *et al.* tested the formula with Bi- and Mn-implanted silicon targets and several ion beams over a wide range of $Z_1/E_0$ and found good agreement [3].
+The formula comes from a classical-scattering treatment of a screened nuclear potential (Lenz-Jensen/Thomas-Fermi) in which quadratic terms in the small quantity $0.049\,Z_1 Z_2^{4/3}/E_\mathrm{CM}$ are neglected, so it should only be used when this correction is small. In the original paper the factor does not depend on the scattering angle [3]. Mayer [1] recommends it for scattering angles above 90° and points out that it underestimates the correction for smaller angles, where the angle-dependent form of Andersen *et al.* should be used. The scattering angles used here (150° and 170°) are above 90°, and the code refuses smaller angles. L'Ecuyer *et al.* tested the formula with Bi- and Mn-implanted silicon targets and several ion beams over a wide range of $Z_1/E_0$ and found good agreement [3].
 
 **Checks against the literature.** For 1.0 MeV He on Bi, Eq. (5) gives 35.5 keV in the numerator and a deviation of $35.5/981 = 3.6$ %; L'Ecuyer *et al.* give 35.5 keV and "almost 4 %" [3]. Mayer [1] gives about 3.5 % for 1 MeV He on gold, and Table 7 gives 3.4 %. For Sb in Si at 1.5 MeV, Barradas *et al.* [4] report 1.3 % and Eq. (5) gives 1.3 %.
 
@@ -241,18 +241,18 @@ The formula comes from a classical-scattering treatment of a screened nuclear po
 
 | Artifact | Effect on the spectrum | Possible wrong interpretation | Size of the parameter change |
 |---|---|---|---|
-| Oxygen stopping power, gas vs. solid | O signal about 10 % narrower; Si edge below the oxide shifted by 0.7-4.4 keV; O yield unchanged | Oxide thickness underestimated, apparent density overestimated | $-7$ % to $-14$ % in thickness for 100 nm SiO$_2$ (upper bound $-9.9$ % at 2 MeV, $-13.6$ % at 1 MeV from the ASTAR tables) |
+| Oxygen stopping power, gas vs. solid | O signal about 10 % narrower; Si edge below the oxide shifted by 0.7-4.4 keV; O yield unchanged | Oxide thickness underestimated, apparent density overestimated | $-7$ % to $-14$ % in thickness for 100 nm SiO<sub>2</sub> (upper bound $-9.9$ % at 2 MeV, $-13.6$ % at 1 MeV from the ASTAR tables) |
 | Electron screening (L'Ecuyer) | Yield of heavy elements reduced; shape and edges unchanged | Areal density of heavy elements overestimated, heavy/light ratios biased | Au: 1.7 % (2 MeV) to 7.4 % (0.5 MeV); Si: 0.2 % (2 MeV) |
 
-### 4.5 Case B (optional): can roughness fake a La-diffusion signal in LaAlO$_3$/SrTiO$_3$?
+### 4.5 Case B (optional): can roughness fake a La-diffusion signal in LaAlO<sub>3</sub>/SrTiO<sub>3</sub>?
 
-**Experimental basis.** Chambers *et al.* [11] measured 25 u.c. LaAlO$_3$ on SrTiO$_3$ with 2 MeV He$^+$ at 60$^\circ$ incidence and 150$^\circ$ scattering. They found counts between 1700 and 1760 keV, in the valley between the La and Sr signals, which should be empty for an abrupt interface; without La indiffusion their fit in the valley was poor. At 2 MeV the fitted La tail extends about 100 nm into SrTiO$_3$ and overlaps the Sr peak, and a 3 MeV spectrum puts the end of the La profile at about 50 nm. They tested three artifacts experimentally: pile-up (no effect up to 15 nA; the valley yield grows only at 30 nA), straggling (the La tail does not change with film thickness, 8-18 nm) and plural scattering (valley counts almost equal at 2 and 3 MeV, slightly higher at 1 MeV), and concluded that none of them explains the valley. As a control, a Sn-Zn oxide film on SiO$_2$/Si, where no intermixing is expected, shows a symmetric Sn peak and no valley counts. Roughness is not tested directly in their RBS analysis: they refer to RHEED oscillations and AFM terraces for layer-by-layer growth, and they discuss interface roughness only for ARXPS data of 4 u.c. films. Our study therefore adds one thing, a calculation of how much valley signal roughness alone can give in the same geometry.
+**Experimental basis.** Chambers *et al.* [11] measured 25 u.c. LaAlO<sub>3</sub> on SrTiO<sub>3</sub> with 2 MeV He<sup>+</sup> at 60° incidence and 150° scattering. They found counts between 1700 and 1760 keV, in the valley between the La and Sr signals, which should be empty for an abrupt interface; without La indiffusion their fit in the valley was poor. At 2 MeV the fitted La tail extends about 100 nm into SrTiO<sub>3</sub> and overlaps the Sr peak, and a 3 MeV spectrum puts the end of the La profile at about 50 nm. They tested three artifacts experimentally: pile-up (no effect up to 15 nA; the valley yield grows only at 30 nA), straggling (the La tail does not change with film thickness, 8-18 nm) and plural scattering (valley counts almost equal at 2 and 3 MeV, slightly higher at 1 MeV), and concluded that none of them explains the valley. As a control, a Sn-Zn oxide film on SiO<sub>2</sub>/Si, where no intermixing is expected, shows a symmetric Sn peak and no valley counts. Roughness is not tested directly in their RBS analysis: they refer to RHEED oscillations and AFM terraces for layer-by-layer growth, and they discuss interface roughness only for ARXPS data of 4 u.c. films. Our study therefore adds one thing, a calculation of how much valley signal roughness alone can give in the same geometry.
 
-**Models** (single scattering, same engine as `rbs_sim.py`, 15 keV FWHM Gaussian resolution, script `src/artifact_caseB.py`): (i) abrupt flat 25 u.c. film; (ii) rough film, Gaussian thickness spread $\sigma$ = 1-10 u.c., spectrum = weighted sum of flat-film spectra; (iii) La/Sr cation swap, a fraction $f$ of the film La forming an exponential tail of decay length $L$ in SrTiO$_3$. We assumed 2 MeV, 60$^\circ$ incidence, 150$^\circ$ scattering, 20 $\mu$C and 5 msr.
+**Models** (single scattering, same engine as `rbs_sim.py`, 15 keV FWHM Gaussian resolution, script `src/artifact_caseB.py`): (i) abrupt flat 25 u.c. film; (ii) rough film, Gaussian thickness spread $\sigma$ = 1-10 u.c., spectrum = weighted sum of flat-film spectra; (iii) La/Sr cation swap, a fraction $f$ of the film La forming an exponential tail of decay length $L$ in SrTiO<sub>3</sub>. We assumed 2 MeV, 60° incidence, 150° scattering, 20 $\mu$C and 5 msr.
 
 ![Roughness versus La diffusion](artifact_caseB.png)
 
-**Fig. 4.** (a) Roughness only (Gaussian thickness spread). (b) La diffusion into SrTiO$_3$ for three assumed profiles. The grey band is the La-Sr valley (1696-1760 keV). (c) Counts in the valley.
+**Fig. 4.** (a) Roughness only (Gaussian thickness spread). (b) La diffusion into SrTiO<sub>3</sub> for three assumed profiles. The grey band is the La-Sr valley (1696-1760 keV). (c) Counts in the valley.
 
 **Table 10.** Counts in the La-Sr valley (1696-1760 keV; ASTAR stopping with La and Sr interpolated).
 
@@ -268,13 +268,13 @@ The formula comes from a classical-scattering treatment of a screened nuclear po
 2. **Wrong interpretation.** A valley count or broadened edge may be read as diffusion when it is roughness, or the reverse. Valley counts, not edge width, are the discriminating feature.
 3. **Size.** Even $\sigma$ = 10 u.c. (about 3.8 nm) adds only 35 counts, 15-100 times fewer than the diffusion cases. Changing the La and Sr stopping power by $\pm 10$ % changes the $f$ = 10 % valley counts by only about $\pm 4$ % (2018-2180).
 
-**Roughness in RBS simulation.** Malinsky *et al.* [12] simulate RBS spectra of rough samples (2 MeV He, 15 keV detector resolution) by summing many ion trajectories over a polyline surface. They conclude that neglecting roughness may seriously mislead the analysis. For a rough layer on a smooth substrate the heavy-element signal acquires a low-energy asymmetry, and for a smooth layer on a rough substrate extra low-energy satellites appear above about 30-40$^\circ$ incidence, because the ion crosses the layer more than once. Our thickness-spread model corresponds to the first type only and treats every ion as crossing the film once. It does not describe repeated crossings at 60$^\circ$ incidence or the lateral size of the roughness, so our valley counts for roughness are not an upper bound for rough *interfaces*. The roughness in [12] (about 50 nm Au layers with 40 nm wide features) is also much larger than our $\sigma$ of 1-10 u.c. (0.4-4 nm).
+**Roughness in RBS simulation.** Malinsky *et al.* [12] simulate RBS spectra of rough samples (2 MeV He, 15 keV detector resolution) by summing many ion trajectories over a polyline surface. They conclude that neglecting roughness may seriously mislead the analysis. For a rough layer on a smooth substrate the heavy-element signal acquires a low-energy asymmetry, and for a smooth layer on a rough substrate extra low-energy satellites appear above about 30-40° incidence, because the ion crosses the layer more than once. Our thickness-spread model corresponds to the first type only and treats every ion as crossing the film once. It does not describe repeated crossings at 60° incidence or the lateral size of the roughness, so our valley counts for roughness are not an upper bound for rough *interfaces*. The roughness in [12] (about 50 nm Au layers with 40 nm wide features) is also much larger than our $\sigma$ of 1-10 u.c. (0.4-4 nm).
 
 **Limitations.** ASTAR has no La or Sr table (stopping is interpolated in $Z$ from Cu/Ag and Ag/Au; a $\pm 10$ % test is included). Plural scattering and pile-up are not modelled; Chambers *et al.* test both experimentally [11]. The parameters $f$ and $L$ are assumed, not fitted: the fitted La profile of [11] (Table 3 there, for example 0.3 at.% La in a layer 5-11 nm below the interface, about 1.5 % of the A sites) is smaller than our cases ($f$ = 5-20 %), so our diffusion counts must not be read as a fit of their data, and we did not repeat Case B with their profile.
 
 ### 4.6 Plural scattering (literature discussion only)
 
-`rbs_sim.py` treats each ion as travelling on straight lines to one scattering point. Eckstein and Mayer [10] calculated spectra of about 100 nm Au on Si with the Monte Carlo code TRIM.SP (all collisions; 0.5 and 1 MeV He; 165$^\circ$) and compared them with measurements and with SIMNRA in the single- and dual-scattering approximations.
+`rbs_sim.py` treats each ion as travelling on straight lines to one scattering point. Eckstein and Mayer [10] calculated spectra of about 100 nm Au on Si with the Monte Carlo code TRIM.SP (all collisions; 0.5 and 1 MeV He; 165°) and compared them with measurements and with SIMNRA in the single- and dual-scattering approximations.
 
 - **Effect on the spectrum.** A nearly flat background below the low-energy edge of the heavy-element signal, a less steep low-energy slope of the Au peak, and a modified Si signal, because ions backscattered from Si are also deflected in the Au layer. The background comes mainly from ions first scattered nearly parallel to the surface and then towards the detector.
 - **Size.** At 0.5 MeV single scattering fails clearly (the background is not reproduced at all); at 1 MeV the effect is smaller and single scattering describes the spectrum relatively well. The dual-scattering approximation reproduces the background of high-$Z$ elements to within about 30 % for exit angles near the surface normal, and fails progressively for more grazing exit angles.
@@ -294,7 +294,7 @@ We did not implement plural scattering.
 | ASTAR as the stopping-power database | [6] (mean bias below 1 %, scatter about 5 %) | Strong |
 | Single scattering is adequate for simple RBS | [4], [10] (at 1 MeV and above, near-normal geometry) | Medium |
 | A gas-solid difference of oxygen stopping exists | [9], [1] | Partial: the ASTAR-derived size is about twice the measured one |
-| Thickness error $-7$ % to $-14$ % for 100 nm SiO$_2$ | our calculation; range from the scale test | Our estimate, bounded above by the ASTAR data |
+| Thickness error $-7$ % to $-14$ % for 100 nm SiO<sub>2</sub> | our calculation; range from the scale test | Our estimate, bounded above by the ASTAR data |
 | La diffusion fills the La-Sr valley | [11] explains the measured valley with La diffusion | Medium (qualitative) |
 | Roughness alone does not fill the valley | our calculation; [12] supports the roughness model type only | Weak (not verified in the literature) |
 
@@ -304,7 +304,7 @@ We did not implement plural scattering.
 
 **Competing techniques.** RBS is quantitative without reference samples, non-destructive, has a depth resolution of the order of several nm and a sensitivity for heavy elements of the order of ppm, but a low sensitivity for light elements, which is why it is often combined with nuclear reaction analysis or elastic recoil detection analysis [1]. For the interface studied in Case B, Chambers *et al.* [11] combined RBS with ToF-SIMS, HAADF-STEM/EELS, angle-resolved XPS and medium-energy ion scattering (MEIS), and give some trade-offs: ToF-SIMS is very sensitive but destructive, needs standards for absolute concentrations and can show spurious film atoms in the substrate through knock-on [11]. The overlap of the La tail with the Sr signal in RBS (Sec. 4.5) shows where a second technique or a different beam energy is needed.
 
-**Future improvements.** (i) Repeat Case B with the fitted La profile of [11] and at 3 MeV (`--E0 3000`). (ii) Add double scattering or a Monte Carlo option and non-Rutherford cross sections for oxygen above about 2.5 MeV. (iii) Add the angle-dependent Andersen screening for scattering angles below 90$^\circ$. (iv) Replace the interpolated La and Sr stopping power by SRIM data. (v) Compare spectra with SIMNRA and with measured data. (vi) Model repeated crossings of rough interfaces at oblique incidence.
+**Future improvements.** (i) Repeat Case B with the fitted La profile of [11] and at 3 MeV (`--E0 3000`). (ii) Add double scattering or a Monte Carlo option and non-Rutherford cross sections for oxygen above about 2.5 MeV. (iii) Add the angle-dependent Andersen screening for scattering angles below 90°. (iv) Replace the interpolated La and Sr stopping power by SRIM data. (v) Compare spectra with SIMNRA and with measured data. (vi) Model repeated crossings of rough interfaces at oblique incidence.
 
 ## 6. Use of AI assistance
 
