@@ -42,7 +42,11 @@ if tuple(int(v) for v in st.__version__.split(".")[:2]) < (1, 51):
              "Run: pip install -r requirements-m2.txt")
     st.stop()
 
-st.set_page_config(page_title="RBS: thickness & composition", layout="wide")
+integrated = st.session_state.get("rbs.integrated", False)
+if integrated:
+    from rbs_controls import areal_density, control, dose, geometry, scaled_areal_density
+else:
+    st.set_page_config(page_title="RBS: thickness & composition", layout="wide")
 st.title("Thickness and composition from an RBS spectrum")
 st.caption("Objectives 2 and 3 · inverse analysis built on the forward simulator (rbs_sim.py) · "
            f"detector model: {I.DETECTOR_SOURCE} · stopping powers: NIST ASTAR")
@@ -183,8 +187,10 @@ def real_list():
 # ============================================================ sidebar: input
 with st.sidebar:
     st.header("1 · Spectrum")
-    source = st.radio("Source", ["Measured spectrum (HZDR, bundled)", "Upload a spectrum file",
-                                 "Blind test spectrum (synthetic)", "Make a synthetic spectrum"])
+    sources = ["Measured spectrum (HZDR, bundled)", "Upload a spectrum file",
+               "Blind test spectrum (synthetic)", "Make a synthetic spectrum"]
+    source = (control(st.radio, "inverse", "Source", sources[0], options=sources)
+              if integrated else st.radio("Source", sources))
     meta = {"E0_keV": 2000.0, "theta_deg": 170.0, "alpha_deg": 0.0, "fwhm_keV": 15.0}
     E = y = ref = None
     dose_known_default, stack_rows, window_default, label = False, None, None, ""
@@ -241,10 +247,18 @@ with st.sidebar:
             with open(path, encoding="utf-8") as fh_:
                 st.caption(fh_.readline().lstrip("# ").strip())
     else:
-        kind = st.selectbox("Film", ["Au", "Ag", "Pt", "Cu", "Fe", "Ti", "TiO₂", "Au₀.₃Ag₀.₇"])
+        films = ["Au", "Ag", "Pt", "Cu", "Fe", "Ti", "TiO₂", "Au₀.₃Ag₀.₇"]
+        kind = (control(st.selectbox, "inverse.synthetic", "Film", films[0], options=films)
+                if integrated else st.selectbox("Film", films))
         film = {"TiO₂": {"Ti": 1 / 3, "O": 2 / 3}, "Au₀.₃Ag₀.₇": {"Au": 0.3, "Ag": 0.7}}.get(kind, {kind: 1.0})
-        t_nm = st.slider("Thickness (nm)", 1.0, 300.0, 30.0)
-        seed = st.number_input("Noise seed", 0, 10_000, 1)
+        if integrated:
+            t_nm = control(st.slider, "inverse.synthetic", "Thickness (nm)", 30.0,
+                           min_value=1.0, max_value=300.0)
+            seed = control(st.number_input, "inverse.synthetic", "Noise seed", 1,
+                           min_value=0, max_value=10_000)
+        else:
+            t_nm = st.slider("Thickness (nm)", 1.0, 300.0, 30.0)
+            seed = st.number_input("Noise seed", 0, 10_000, 1)
         dose_err = st.slider("Dose error built into the spectrum (%)", -10.0, 10.0, 0.0, 0.5,
                              help="The spectrum is made with the charge × solid angle entered below times (1 + this). "
                                   "0 = the analysis assumes the true dose; non-zero shows what a wrong dose does.") / 100
@@ -252,25 +266,41 @@ with st.sidebar:
         dose_known_default = True
 
     st.header("2 · Measurement")
-    E0 = st.number_input("Beam energy E₀ (keV)", 300.0, 5000.0, float(meta["E0_keV"]), 50.0)
-    theta = st.number_input("Scattering angle θ (deg)", 90.0, 179.0, float(meta["theta_deg"]), 1.0)
-    alpha = st.number_input("Incidence angle α from the normal (deg)", 0.0, 80.0, float(meta["alpha_deg"]), 1.0)
-    fwhm = st.number_input("Detector resolution FWHM (keV), starting value", 3.0, 60.0, float(meta["fwhm_keV"]), 0.5)
-    dose_mode = st.radio("Dose (ions × solid angle)", ["fit it from the substrate signal", "from charge × solid angle"],
-                         index=1 if dose_known_default else 0,
-                         help="For measured spectra the absolute dose is rarely known to better than a few %; "
-                              "the Si substrate signal fixes it, at the price of depending on the Si stopping power.")
-    Q = st.number_input("Collected charge (µC)", 0.01, 1000.0, float(meta.get("charge_uC", 10.0)))
-    omega = st.number_input("Detector solid angle (msr)", 0.1, 50.0, float(meta.get("solid_angle_msr", 5.0)))
-    qstate = st.selectbox("Beam charge state", [1, 2], index=0,
-                          help="He⁺ is usual for 1.5–2 MeV RBS. Note: rbs_sim.simulate() converts charge with 2e (He²⁺); "
-                               "compare runs by ions × solid angle, not by charge.")
+    if integrated:
+        use_shared = control(st.checkbox, "inverse." + source, "Use shared beam geometry",
+                             source.startswith("Make"))
+        E0, theta, alpha, fwhm = geometry("inverse", defaults=meta, use_shared=use_shared)
+        modes = ["fit it from the substrate signal", "from charge × solid angle"]
+        dose_key = f"inverse.{source}.{label if not source.startswith('Make') else ''}"
+        dose_mode = control(st.radio, dose_key, "Dose (ions × solid angle)",
+                            modes[int(dose_known_default)], options=modes)
+        Q, omega, qstate = dose(dose_key, charge=meta.get("charge_uC", 10.0),
+                                angle=meta.get("solid_angle_msr", 5.0),
+                                disabled=dose_mode.startswith("fit") and not source.startswith("Make"))
+        if dose_mode.startswith("fit") and source.startswith("Make"):
+            st.caption("Charge controls generate the synthetic spectrum; the analysis fits its dose.")
+    else:
+        E0 = st.number_input("Beam energy E₀ (keV)", 300.0, 5000.0, float(meta["E0_keV"]), 50.0)
+        theta = st.number_input("Scattering angle θ (deg)", 90.0, 179.0, float(meta["theta_deg"]), 1.0)
+        alpha = st.number_input("Incidence angle α from the normal (deg)", 0.0, 80.0, float(meta["alpha_deg"]), 1.0)
+        fwhm = st.number_input("Detector resolution FWHM (keV), starting value", 3.0, 60.0, float(meta["fwhm_keV"]), 0.5)
+        dose_mode = st.radio("Dose (ions × solid angle)", ["fit it from the substrate signal", "from charge × solid angle"],
+                             index=1 if dose_known_default else 0,
+                             help="For measured spectra the absolute dose is rarely known to better than a few %; "
+                                  "the Si substrate signal fixes it, at the price of depending on the Si stopping power.")
+        Q = st.number_input("Collected charge (µC)", 0.01, 1000.0, float(meta.get("charge_uC", 10.0)))
+        omega = st.number_input("Detector solid angle (msr)", 0.1, 50.0, float(meta.get("solid_angle_msr", 5.0)))
+        qstate = st.selectbox("Beam charge state", [1, 2], index=0,
+                              help="He⁺ is usual for 1.5–2 MeV RBS. Note: rbs_sim.simulate() converts charge with 2e (He²⁺); "
+                                   "compare runs by ions × solid angle, not by charge.")
     psr_entry = I.psr_from_charge(Q, omega, qstate) if dose_mode.startswith("from") else meta.get("psr", 2.0e11)
     st.caption(f"ions × solid angle {'(entered)' if dose_mode.startswith('from') else '(starting value)'}: {psr_entry:.3e} sr")
     if source.startswith("Make"):
         n_film = {"TiO₂": 8.7e22, "Au₀.₃Ag₀.₇": 5.87e22}.get(kind) or I.atomic_density({kind: 1.0}, RHO[kind])
         psr_true = I.psr_from_charge(Q, omega, qstate) * (1 + dose_err)     # same dose entry as the analysis
-        E, y = synthetic(tuple(film.items()), n_film * t_nm * 1e-7 / 1e15, E0, theta, alpha, psr_true, fwhm, int(seed))
+        Nt = (scaled_areal_density(areal_density(t_nm, n_film))
+              if integrated else n_film * t_nm * 1e-7 / 1e15)
+        E, y = synthetic(tuple(film.items()), Nt, E0, theta, alpha, psr_true, fwhm, int(seed))
         label = f"{kind}|{t_nm}|{seed}|{psr_true:.6e}|{E0}|{theta}|{alpha}|{fwhm}"
         st.caption(f"Spectrum made with ions × solid angle {psr_true:.3e} sr"
                    + (f" ({100 * dose_err:+.1f} % vs the entry)" if dose_err else " (= the entry)") + ".")
