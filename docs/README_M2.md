@@ -2,10 +2,6 @@
 
 **USC MASC 534 – Fall 2026 · Team project *RBS Simulator* · Member 2: Yukai Jin (GitHub [SHirakawa7865](https://github.com/SHirakawa7865)) · Objectives 2 and 3**
 
-<!-- For whoever assembles the top-level README.md: image links in this file are relative to docs/. If this text is
-pasted into README.md, put "docs/" in front of every image path (figures/... -> docs/figures/...). Equation, figure,
-table and reference numbers are local to this section. -->
-
 ## 1. Abstract
 
 Rutherford backscattering spectrometry (RBS) counts how many atoms of each element a film contains per unit area,
@@ -27,7 +23,8 @@ at most 1.1 % in seven of eight spectra: standard RBS fixes total Fe, not its sp
 
 An RBS spectrum is a histogram of the energies of light ions (here ⁴He at 1.7–2 MeV) scattered backwards from the
 sample [1]. The forward model of Objective 1 (Member 1, `src/rbs_sim.py`) predicts that histogram from an assumed
-sample; the inverse analysis runs it backwards. Four relations are inverted.
+sample; the inverse analysis runs it backwards. It inverts the four relations below and combines them in a
+full-spectrum fit.
 
 **Kinematics and element identification.** An ion of mass $M_1$ and energy $E_0$ scattered through the laboratory
 angle $\theta$ by a target atom of mass $M_2$ at the surface leaves with $E_1 = KE_0$ [1], where
@@ -258,7 +255,8 @@ tables.
 * **Stopping power.** A 5 % stopping error moves the width result by 5 % and the area result by 0.06 %; the full fit
   with known dose moves by 4 %, and with the dose fitted from the substrate by the full 5 %.
 * **Composition.** Ti, Cr, Fe and Cu are identified uniquely (mass ± 0.3–0.5 u); near Au one FWHM spans 20 u (Pt, Au,
-  Ir). For separated Au–Ag signals the area ratio and the fit recover the Au fraction within 0.0003. When the signals
+  Ir). For separated Au–Ag signals (25 nm films) the area ratio and the fit recover the Au fraction with a mean
+  deviation below 0.0003 and a scatter of 0.0003–0.0015. When the signals
   touch (100 nm Au₀.₃Ag₀.₇) a naive split gave $x_\mathrm{Au}$ = 0.006, so the page refuses Eq. (4) there and keeps
   the fit (0.3005 for the true 0.3000). For TiO₁.₉ on Si, where the O signal sits on the substrate, the fit recovers
   O/Ti within 2 % (20–80 nm) while a straight background under the O peak scatters by 7–50 %.
@@ -411,6 +409,22 @@ against the change of the Fe layer; a relative score without a significance leve
    stopping-power term dominates). These thresholds belong to the standard spectra and must not be carried over to
    the in situ points of the paper's Fig. 4.
 
+### 4.6 Performance limits
+
+**TABLE VI.** Performance limits of the inverse analysis (2 MeV ⁴He⁺, 170°, 15 keV FWHM, 10 µC × 5 msr, unless
+stated).
+
+| Quantity | Limit | What sets it | Where |
+|---|---|---|---|
+| Depth resolution (width method) | the signal width equals the FWHM for about 11 nm of Au; the width is used only when it exceeds 2 × FWHM (the 2–8 nm Fe layers of the HZDR samples are refused) | detector FWHM and the energy-loss factor of Eq. (2) | Fig. 2 |
+| Mass resolution (edges, Eq. 1) | about 20 u per FWHM near Au (Pt, Au and Ir not separable), 6 u near Ag; Ti, Cr, Fe and Cu identified uniquely (± 0.3–0.5 u) | $K$ changes slowly with $M_2$ for heavy targets; FWHM | Secs. 4.1, 4.3 |
+| Counting precision of $Nt$ | 1.7 % (fit) or 2.7 % (area) with 3 × 10³ counts; 0.08 % with 9 × 10⁵ counts | Poisson statistics, Eq. (6) | Fig. 3(a) |
+| Absolute areal density | about 4 % (stopping power) or 3 % (dose from the charge) | stopping-power tables; dose calibration | Table I |
+| Thickness in nm | a further 3 % (assumed density) | RBS does not measure the density, Eq. (8) | Sec. 4.2 |
+| Composition, separated signals | Au fraction: mean deviation below 0.0003, scatter 0.0003–0.0015 (25 nm Au–Ag) | counting statistics | Sec. 4.1 |
+| Composition, light element on a heavier substrate | O/Ti within 2 % with the full fit (20–80 nm TiO₁.₉); O/Si changes by 12 % between gas- and solid-phase oxygen stopping | overlap with the substrate signal; oxygen stopping | Secs. 4.1, 4.2 |
+| Detection limit of a thin film | see the detection-limit section of Member 3 | Poisson threshold on a blank spectrum | — |
+
 ## 5. Discussion: limitations, competing techniques and future improvements
 
 ### 5.1 Limitations
@@ -437,7 +451,7 @@ RBS gives absolute numbers of atoms per area without reference samples and witho
 the density, the chemical state or the lateral structure. Published comparisons show where it agrees with other
 techniques and where an assumption decides the answer.
 
-**TABLE VI.** Technique-to-technique comparisons from the literature.
+**TABLE VII.** Technique-to-technique comparisons from the literature.
 
 | System | Techniques | Agreement | What decides it | Ref. |
 |---|---|---|---|---|
@@ -472,7 +486,6 @@ segment.
 
 ## 7. Use of AI assistance
 
-<!-- Yukai: check that this statement matches what you did before submitting, then delete this comment. -->
 Claude (Anthropic) was used to write and debug the code, to run and plot the analyses, to search the literature and
 to draft this text. All numbers in this section come from the scripts in Sec. 3.6 and their output files in
 `docs/results/`; the references were checked against the publishers' or authors' pages, and the physics, equations
