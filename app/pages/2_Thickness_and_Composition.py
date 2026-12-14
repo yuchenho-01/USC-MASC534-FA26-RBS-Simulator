@@ -16,6 +16,7 @@ or as a page of the team app (Member 3 integrates it; files in app/pages/ become
 """
 import os
 import sys
+from secrets import randbelow
 
 import altair as alt
 import numpy as np
@@ -42,10 +43,16 @@ if tuple(int(v) for v in st.__version__.split(".")[:2]) < (1, 51):
              "Run: pip install -r requirements-m2.txt")
     st.stop()
 
-st.set_page_config(page_title="RBS: thickness & composition", layout="wide")
+integrated = st.session_state.get("rbs.integrated", False)
+if integrated:
+    from rbs_controls import areal_density, control, dose, geometry, scaled_areal_density
+else:
+    st.set_page_config(page_title="RBS: thickness & composition", layout="wide")
 st.title("Thickness and composition from an RBS spectrum")
-st.caption("Objectives 2 and 3 · inverse analysis built on the forward simulator (rbs_sim.py) · "
-           f"detector model: {I.DETECTOR_SOURCE} · stopping powers: NIST ASTAR")
+_detector = ("Objective 4 detector module" if I.DETECTOR_SOURCE.startswith("detector.py")
+             else I.DETECTOR_SOURCE)
+st.caption("Objectives 2 and 3 · inverse analysis built on the Objective 1 forward simulator · "
+           f"detector model: {_detector} · stopping powers: NIST ASTAR")
 
 
 # ============================================================ helpers
@@ -166,6 +173,136 @@ def residual_chart(E, r, x_domain=None):
     return alt.layer(zero, line).properties(height=120)
 
 
+def substrate_edge(E_keV, counts, edges, fwhm_keV):
+    """Index (in `edges`, highest energy first) of the edge that looks like the substrate, or None: the lowest
+    front edge whose counts fall to less than half above it (a plain step, not a signal sitting on another
+    one), whose signal continues at least 200 keV towards low energy, and that has other signals above it.
+    A substrate lies under the layers that give those signals, so their energy loss lowers its edge and the
+    surface formula makes it look too light."""
+    E, y = np.asarray(E_keV, float), np.asarray(counts, float)
+    for k in range(len(edges) - 1, 0, -1):                  # lowest edge first; edge 0 has nothing above it
+        e = edges[k]
+        if e["above"] > 0.5 * e["below"]:
+            continue
+        low = (E >= e["E_edge"] - 200.0) & (E <= e["E_edge"] - 4.0 * fwhm_keV)
+        if low.sum() >= 5 and np.median(y[low]) >= 0.5 * e["below"]:
+            return k
+    return None
+
+
+def dash_table(df, digits=2):
+    """st.dataframe in which a missing number reads '—' (Streamlit itself prints 'None'): numeric columns are
+    shown as right-aligned text with a fixed number of decimals."""
+    df, cfg = df.copy(), {}
+    for c in df.columns:
+        vals = [x for x in df[c] if x is not None and not (isinstance(x, float) and np.isnan(x))]
+        if vals and all(isinstance(x, (int, float, np.integer, np.floating)) and not isinstance(x, bool) for x in vals):
+            df[c] = ["—" if (x is None or (isinstance(x, float) and np.isnan(x))) else f"{x:.{digits}f}" for x in df[c]]
+            cfg[c] = st.column_config.TextColumn(c, alignment="right")
+    st.dataframe(df, hide_index=True, width="stretch", column_config=cfg)
+
+
+FIG_DIR = os.path.join(ROOT, "docs", "figures")
+
+
+def physical_model():
+    """Tab 5: the physics behind tabs 1-3, laid out like the Physical model tabs of the forward and
+    detection-limit pages."""
+    st.subheader("Physical model")
+    st.write(
+        "The inverse analysis runs the counting formula of the forward model (Objective 1) backwards. The "
+        "counts in an element's signal grow with the number of ions, the detector solid angle, the scattering "
+        "cross section and the areal density, so dividing by the first three gives the areal density. The "
+        "full-spectrum fit then adjusts all layers at once until the predicted counts match the measured counts "
+        "channel by channel. RBS counts atoms per unit area: a thickness in nm needs an assumed density."
+    )
+
+    st.subheader("Core formulas")
+    st.markdown("**Thickness · area method**")
+    st.latex(r"A_X=\frac{Q\Omega\,\langle\sigma_X\rangle\,(Nt)_X}{\cos\alpha}"
+             r"\quad\Longrightarrow\quad"
+             r"(Nt)_X=\frac{A_X\cos\alpha}{Q\Omega\,\langle\sigma_X\rangle}")
+    st.write(
+        r"$A_X$ is the number of counts in the signal of element $X$, $Q\Omega$ the number of incident ions "
+        r"times the detector solid angle (ions × sr), $\langle\sigma_X\rangle$ the Rutherford cross section in "
+        r"cm²/sr averaged over the ion energies inside the film, and $\alpha$ the angle of incidence from the "
+        r"surface normal. $(Nt)_X$ is the areal density of $X$ in atoms/cm² (the $N$ of the forward page); "
+        r"the tables give it in 10¹⁵ atoms/cm²."
+    )
+
+    st.markdown("**Composition · thin film**")
+    st.latex(r"\frac{N_A}{N_B}=\frac{A_A/\sigma_A}{A_B/\sigma_B}")
+    st.write(
+        "Dose and stopping power cancel in the ratio; the two signals must not overlap. The page uses it only "
+        "for two separated signals in the top layer (tab ③); otherwise the full fit gives the composition."
+    )
+
+    st.markdown("**Full-spectrum fit**")
+    st.latex(r"D=2\sum_i\left[y_i\ln\frac{y_i}{\mu_i}-(y_i-\mu_i)\right]\;\longrightarrow\;\min,"
+             r"\qquad \mu_i=S_i(\mathbf{p})+b")
+    st.write(
+        r"$y_i$ is the number of counts measured in channel $i$ of the fit window, $S_i$ the forward model "
+        r"with the detector resolution and $b$ an optional flat background; $D$ is the Poisson deviance. The "
+        r"parameters $\mathbf{p}$ are the areal densities of the layers, the compositions of two-element "
+        r"layers, the dose, the energy calibration (offset and gain) and the FWHM."
+    )
+    st.latex(r"F_{ab}=\sum_i\frac{1}{\mu_i}\,\frac{\partial\mu_i}{\partial p_a}\,\frac{\partial\mu_i}{\partial p_b},"
+             r"\qquad \sigma_a=\sqrt{\left(F^{-1}\right)_{aa}},"
+             r"\qquad \chi^2_{\mathrm{red}}=\frac{1}{n-k}\sum_i\frac{(y_i-\mu_i)^2}{\mu_i}")
+    st.write(
+        r"$F$ is the Fisher information of the Poisson counts. It gives the counting errors $\sigma_a$ and "
+        r"shows whether the counts in the window determine each parameter (*parameters determined* in tab ②). "
+        r"$\chi^2_{\mathrm{red}}$ uses the $n$ channels of the window and the $k$ fitted parameters."
+    )
+
+    st.markdown("**Areal density → thickness**")
+    st.latex(r"t_{\mathrm{nm}}=10^{7}\,\frac{Nt}{n},\qquad n=\frac{\rho\,N_{\mathrm{A}}}{\bar M}")
+    st.write(
+        r"$n$ is the atomic density in atoms/cm³, from the mass density $\rho$ in g/cm³ (density column of "
+        r"the layer table) and the mean atomic mass $\bar M$ in g/mol; $N_{\mathrm{A}}$ is the Avogadro "
+        r"constant. RBS does not measure $\rho$, so every thickness in nm carries this assumption (3 % by "
+        r"default)."
+    )
+
+    st.subheader("Assumptions")
+    st.markdown(
+        "- Flat, laterally uniform layers and single scattering; Rutherford cross section without the "
+        "electron-screening correction.\n"
+        "- Stopping powers from NIST ASTAR with Bragg additivity; oxygen in solids from the SiO₂ table unless "
+        "gas-phase stopping is chosen (tab ③ compares both).\n"
+        "- Gaussian detector resolution, Poisson counting noise and an optional flat background; no pile-up, "
+        "low-energy tail or roughness.\n"
+        "- Systematic errors: stopping power (default 4 %) and dose (default 3 %), by refitting with changed inputs.\n"
+        "- The full list, the fit checks and the accepted file formats are in tab ④."
+    )
+
+
+def measured_data_figures():
+    """Tab 6: the two figures on measured spectra (Fig. A5 from src/case_a_audit.py, the 46-spectra comparison
+    from src/plot_results.py); the numbers are those in docs/M2_artifacts_results.md (section E) and
+    docs/M2_methods_results.md."""
+    st.subheader("Case A: the Fe-oxide cap assumption")
+    st.write("HZDR Fe / Au / Cr / SiO₂ / Si spectra of Nichterwitz et al., Electrochim. Acta 415, 140170 (2022). "
+             "The authors' fits put the same thin Fe-oxide cap above the Fe layer in every spectrum.")
+    st.image(os.path.join(FIG_DIR, "fig_m2_caseA_cap_residuals.png"), width="stretch")
+    st.write(
+        "Spectrum 11_links refitted with the cap scaled by ×0.75, ×1.0 and ×1.25: the Fe layer goes from 45.7 "
+        "to 37.5 × 10¹⁵ atoms/cm², total Fe stays at 57.5–57.8, and the residuals are almost the same. Over the "
+        "eight spectra the Fe layer changes by 6–22 %, total Fe by at most 1.1 % in seven of them (2.5 % in "
+        "KL_83_24): these spectra do not decide how Fe splits between cap and layer. Fig. A5 of "
+        "docs/M2_artifacts_results.md (section E)."
+    )
+
+    st.subheader("46 measured spectra compared with the authors' SIMNRA fits")
+    st.image(os.path.join(FIG_DIR, "fig_m2_real_data.png"), width="stretch")
+    st.write(
+        "(b) Mean ± SD over the 46 spectra: Au +4.1 ± 2.3 %, total Fe −3.5 ± 2.9 % (full fit). (c) O/Si of the "
+        "buried oxide: 1.80 ± 0.03 with gas-phase and 2.02 ± 0.03 with solid-phase oxygen stopping. SIMNRA is a "
+        "second analysis of the same counts, so the comparison tests the analysis, not the true thickness "
+        "(docs/M2_methods_results.md)."
+    )
+
+
 @st.cache_data(show_spinner=False)
 def synthetic(film, Nt, E0, theta, alpha, psr, fwhm, seed):
     s = I.Setup(E0_keV=E0, theta_deg=theta, alpha_deg=alpha, psr=psr, fwhm_keV=fwhm)
@@ -183,8 +320,10 @@ def real_list():
 # ============================================================ sidebar: input
 with st.sidebar:
     st.header("1 · Spectrum")
-    source = st.radio("Source", ["Measured spectrum (HZDR, bundled)", "Upload a spectrum file",
-                                 "Blind test spectrum (synthetic)", "Make a synthetic spectrum"])
+    sources = ["Measured spectrum (HZDR, bundled)", "Upload a spectrum file",
+               "Blind test spectrum (synthetic)", "Make a synthetic spectrum"]
+    source = (control(st.radio, "inverse", "Source", sources[0], options=sources)
+              if integrated else st.radio("Source", sources))
     meta = {"E0_keV": 2000.0, "theta_deg": 170.0, "alpha_deg": 0.0, "fwhm_keV": 15.0}
     E = y = ref = None
     dose_known_default, stack_rows, window_default, label = False, None, None, ""
@@ -241,10 +380,27 @@ with st.sidebar:
             with open(path, encoding="utf-8") as fh_:
                 st.caption(fh_.readline().lstrip("# ").strip())
     else:
-        kind = st.selectbox("Film", ["Au", "Ag", "Pt", "Cu", "Fe", "Ti", "TiO₂", "Au₀.₃Ag₀.₇"])
+        films = ["Au", "Ag", "Pt", "Cu", "Fe", "Ti", "TiO₂", "Au₀.₃Ag₀.₇"]
+        kind = (control(st.selectbox, "inverse.synthetic", "Film", films[0], options=films)
+                if integrated else st.selectbox("Film", films))
         film = {"TiO₂": {"Ti": 1 / 3, "O": 2 / 3}, "Au₀.₃Ag₀.₇": {"Au": 0.3, "Ag": 0.7}}.get(kind, {kind: 1.0})
-        t_nm = st.slider("Thickness (nm)", 1.0, 300.0, 30.0)
-        seed = st.number_input("Noise seed", 0, 10_000, 1)
+        if integrated:
+            t_nm = control(st.slider, "inverse.synthetic", "Thickness (nm)", 30.0,
+                           min_value=1.0, max_value=300.0)
+            seed_state = "rbs.inverse.synthetic.seed"
+            seed_widget = "rbs.inverse.synthetic.seed_input"
+            seed = st.session_state.get(seed_state, 1)
+            if st.button("Resample", help="Draw new Poisson counts with the same sample and beam settings."):
+                # Choose a different seed and keep it across fitting reruns and navigation.
+                st.session_state[seed_widget] = (seed + 1 + randbelow(10_000)) % 10_001
+            st.session_state.setdefault(seed_widget, seed)
+            with st.expander("Advanced settings"):
+                seed = st.number_input("Noise seed", min_value=0, max_value=10_000,
+                                       key=seed_widget, help="Use 1 to reproduce the handbook example.")
+            st.session_state[seed_state] = seed
+        else:
+            t_nm = st.slider("Thickness (nm)", 1.0, 300.0, 30.0)
+            seed = st.number_input("Noise seed", 0, 10_000, 1)
         dose_err = st.slider("Dose error built into the spectrum (%)", -10.0, 10.0, 0.0, 0.5,
                              help="The spectrum is made with the charge × solid angle entered below times (1 + this). "
                                   "0 = the analysis assumes the true dose; non-zero shows what a wrong dose does.") / 100
@@ -252,25 +408,41 @@ with st.sidebar:
         dose_known_default = True
 
     st.header("2 · Measurement")
-    E0 = st.number_input("Beam energy E₀ (keV)", 300.0, 5000.0, float(meta["E0_keV"]), 50.0)
-    theta = st.number_input("Scattering angle θ (deg)", 90.0, 179.0, float(meta["theta_deg"]), 1.0)
-    alpha = st.number_input("Incidence angle α from the normal (deg)", 0.0, 80.0, float(meta["alpha_deg"]), 1.0)
-    fwhm = st.number_input("Detector resolution FWHM (keV), starting value", 3.0, 60.0, float(meta["fwhm_keV"]), 0.5)
-    dose_mode = st.radio("Dose (ions × solid angle)", ["fit it from the substrate signal", "from charge × solid angle"],
-                         index=1 if dose_known_default else 0,
-                         help="For measured spectra the absolute dose is rarely known to better than a few %; "
-                              "the Si substrate signal fixes it, at the price of depending on the Si stopping power.")
-    Q = st.number_input("Collected charge (µC)", 0.01, 1000.0, float(meta.get("charge_uC", 10.0)))
-    omega = st.number_input("Detector solid angle (msr)", 0.1, 50.0, float(meta.get("solid_angle_msr", 5.0)))
-    qstate = st.selectbox("Beam charge state", [1, 2], index=0,
-                          help="He⁺ is usual for 1.5–2 MeV RBS. Note: rbs_sim.simulate() converts charge with 2e (He²⁺); "
-                               "compare runs by ions × solid angle, not by charge.")
+    if integrated:
+        use_shared = control(st.checkbox, "inverse." + source, "Use shared beam geometry",
+                             source.startswith("Make"))
+        E0, theta, alpha, fwhm = geometry("inverse", defaults=meta, use_shared=use_shared)
+        modes = ["fit it from the substrate signal", "from charge × solid angle"]
+        dose_key = f"inverse.{source}.{label if not source.startswith('Make') else ''}"
+        dose_mode = control(st.radio, dose_key, "Dose (ions × solid angle)",
+                            modes[int(dose_known_default)], options=modes)
+        Q, omega, qstate = dose(dose_key, charge=meta.get("charge_uC", 10.0),
+                                angle=meta.get("solid_angle_msr", 5.0),
+                                disabled=dose_mode.startswith("fit") and not source.startswith("Make"))
+        if dose_mode.startswith("fit") and source.startswith("Make"):
+            st.caption("Charge controls generate the synthetic spectrum; the analysis fits its dose.")
+    else:
+        E0 = st.number_input("Beam energy E₀ (keV)", 300.0, 5000.0, float(meta["E0_keV"]), 50.0)
+        theta = st.number_input("Scattering angle θ (deg)", 90.0, 179.0, float(meta["theta_deg"]), 1.0)
+        alpha = st.number_input("Incidence angle α from the normal (deg)", 0.0, 80.0, float(meta["alpha_deg"]), 1.0)
+        fwhm = st.number_input("Detector resolution FWHM (keV), starting value", 3.0, 60.0, float(meta["fwhm_keV"]), 0.5)
+        dose_mode = st.radio("Dose (ions × solid angle)", ["fit it from the substrate signal", "from charge × solid angle"],
+                             index=1 if dose_known_default else 0,
+                             help="For measured spectra the absolute dose is rarely known to better than a few %; "
+                                  "the Si substrate signal fixes it, at the price of depending on the Si stopping power.")
+        Q = st.number_input("Collected charge (µC)", 0.01, 1000.0, float(meta.get("charge_uC", 10.0)))
+        omega = st.number_input("Detector solid angle (msr)", 0.1, 50.0, float(meta.get("solid_angle_msr", 5.0)))
+        qstate = st.selectbox("Beam charge state", [1, 2], index=0,
+                              help="He⁺ is usual for 1.5–2 MeV RBS. Note: rbs_sim.simulate() converts charge with 2e (He²⁺); "
+                                   "compare runs by ions × solid angle, not by charge.")
     psr_entry = I.psr_from_charge(Q, omega, qstate) if dose_mode.startswith("from") else meta.get("psr", 2.0e11)
     st.caption(f"ions × solid angle {'(entered)' if dose_mode.startswith('from') else '(starting value)'}: {psr_entry:.3e} sr")
     if source.startswith("Make"):
         n_film = {"TiO₂": 8.7e22, "Au₀.₃Ag₀.₇": 5.87e22}.get(kind) or I.atomic_density({kind: 1.0}, RHO[kind])
         psr_true = I.psr_from_charge(Q, omega, qstate) * (1 + dose_err)     # same dose entry as the analysis
-        E, y = synthetic(tuple(film.items()), n_film * t_nm * 1e-7 / 1e15, E0, theta, alpha, psr_true, fwhm, int(seed))
+        Nt = (scaled_areal_density(areal_density(t_nm, n_film))
+              if integrated else n_film * t_nm * 1e-7 / 1e15)
+        E, y = synthetic(tuple(film.items()), Nt, E0, theta, alpha, psr_true, fwhm, int(seed))
         label = f"{kind}|{t_nm}|{seed}|{psr_true:.6e}|{E0}|{theta}|{alpha}|{fwhm}"
         st.caption(f"Spectrum made with ions × solid angle {psr_true:.3e} sr"
                    + (f" ({100 * dose_err:+.1f} % vs the entry)" if dose_err else " (= the entry)") + ".")
@@ -292,8 +464,9 @@ if st.session_state.get("m2_key") != key:              # new spectrum: forget th
     st.session_state.pop("m2_result", None)
     st.session_state.pop("m2_alt", None)
 
-tab1, tab2, tab3, tab4 = st.tabs(["① Elements", "② Thickness: fit the layers", "③ Composition",
-                                  "④ Assumptions & formats"])
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(["① Elements", "② Thickness: fit the layers", "③ Composition",
+                                              "④ Assumptions & formats", "⑤ Physical model",
+                                              "⑥ Measured-data results"])
 
 # ============================================================ tab 1: identification
 with tab1:
@@ -317,7 +490,7 @@ with tab1:
                        "then switches to the corrected energies. Checking the calibration on a known edge comes "
                        "before identifying unknown elements.")
     edges = I.find_edges(E_id, y, fw_id)
-    rows, marks = [], []
+    rows, marks, surf = [], [], []
     edges = [e for e in edges if e["E_edge"] < setup.E0_keV]        # above E0: pile-up or pulser, not an element
     for k, e in enumerate(edges):
         upper = edges[k - 1]["E_edge"] - 1.5 * fw_id if k > 0 else setup.E0_keV + 3 * fw_id
@@ -335,8 +508,53 @@ with tab1:
                      "note": ("highest edge: heaviest element; at the surface only if nothing covers it" if k == 0
                               else "if buried, the true mass is higher than shown")})
         marks.append((E_s, idn["matches"][0][0] if idn["matches"] else "?"))
+        surf.append((E_s, idn["mass"], idn["matches"][0][0] if idn["matches"] else idn["nearest"][0]))
+    # the substrate under the layers above: their energy loss lowers its edge, so the surface mass is too light
+    k_sub = substrate_edge(E_id, y, edges, fw_id)
+    sub_text = None
+    if k_sub is not None:
+        E_sub, M_sub, best_sub = surf[k_sub]
+        rows[k_sub]["note"] = "substrate under the layers above (see below)"
+        marks[k_sub] = (E_sub, "substrate")
+        head = (f"**The edge at {E_sub:.1f} keV looks like the substrate.** Its signal continues to low "
+                f"energy, and a substrate lies under the layers that give the signals above it. The ions lose energy "
+                f"crossing those layers on the way in and out, so the edge sits lower than K·E₀ and, read as a "
+                f"surface edge, gives too light a mass: {M_sub:.1f} u ({best_sub}). ")
+        fitted = (prev and tuple(prev["inputs"]["setup"][:3]) == setup_t[:3]
+                  and len(prev["res"]["sample"]) > 1)
+        if fitted:                           # energy loss in the fitted layers above the fitted substrate
+            above = prev["res"]["sample"][:-1]
+            sub_comp = prev["res"]["sample"][-1][0]
+            el = max(sub_comp, key=sub_comp.get)
+            E_in = setup.E0_keV
+            for comp, Nt in above:
+                E_in = I._path(E_in, comp, Nt, setup.cos_a)
+            E_out = I.K(el, setup) * E_in
+            for comp, Nt in reversed(above):
+                E_out = I._path(E_out, comp, Nt, setup.cos_b)
+            E_surf_el = I.K(el, setup) * setup.E0_keV
+            sub_text = head + (f"With the layers fitted in tab ②, the ions lose {E_surf_el - E_out:.1f} keV in them, "
+                               f"which puts the edge of the {el} substrate at {E_out:.1f} keV instead of "
+                               f"{E_surf_el:.1f} keV at the surface: {E_out - E_sub:+.1f} keV from the measured edge.")
+        else:
+            pool = sorted(set(cand or I.COMMON_FILM_ELEMENTS), key=I.mass)
+            opts = [(el, I.K(el, setup) * setup.E0_keV) for el in pool]
+            opts = [(el, E_k, E_k - E_sub) for el, E_k in opts if 0.0 < E_k - E_sub < 200.0][:2]
+            if opts:
+                need = " and ".join(f"{E_k:.1f} keV for {el}" for el, E_k, _ in opts)
+                loss = " or ".join(f"{d:.1f} keV ({el})" for el, _, d in opts)
+                sub_text = head + (f"At the surface, the edge would be at {need}, so the layers above would have to "
+                                   f"take {loss} off it. The layer fit in tab ② computes this loss from the fitted "
+                                   f"layers; after the fit, this note gives the result.")
+            else:
+                sub_text = head + "The layer fit in tab ② computes this loss from the fitted layers."
     st.altair_chart(spectrum_chart(E_id, y, edges=marks, title="Detected front edges"), width="stretch")
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+                 column_config={"edge (keV)": st.column_config.NumberColumn(format="%.1f"),
+                                "mass if at the surface (u)": st.column_config.NumberColumn(format="%.1f"),
+                                "±1σ (u)": st.column_config.NumberColumn(format="%.2f")})
+    if sub_text:
+        st.info(sub_text)
     st.markdown(
         "With the beam energy and scattering angle fixed, an atom at the surface backscatters at "
         "$E = K(M_2)E_0$, so a surface edge gives the target mass $M_2$. Heavy elements are hard to tell apart: "
@@ -528,9 +746,8 @@ with tab2:
         val = dict(zip(res["names"], res["values"]))
         err = dict(zip(res["names"], res["errors"]))
         est = {e["name"]: e for e in res["estimability"]}
-        for w_ in res["warnings"]:
-            st.warning(w_)
-        m1, m2, m3, m4, m5, m6 = st.columns(6)
+        m1, m2, m3 = st.columns(3)
+        m4, m5, m6 = st.columns(3)
         m1.metric("χ²_red", f"{res['chi2_red']:.2f}", help="1 for a perfect model; real spectra give ~10 here (no roughness, tails)")
         m2.metric("optimiser converged", "yes" if res["success"] else "NO",
                   help="The optimiser stopped at a minimum. This alone does not mean the numbers are meaningful.")
@@ -546,6 +763,8 @@ with tab2:
         else:
             m5.metric("dose ions×sr (fixed)", f"{res['psr']:.3e}")
         m6.metric("oxygen stopping", res["phase"])
+        for w_ in res["warnings"]:
+            st.warning(w_)
         if not res["usable"]:
             st.error("At least one areal density or fraction cannot be determined from the counts in this window "
                      "(details below). Those numbers are not shown, and the systematic refits, area check and width "
@@ -579,7 +798,6 @@ with tab2:
                          "composition": ("—" if frac_bad else
                                          " ".join(f"{el}{f:.3f}" for el, f in comp.items()) if len(comp) > 1 else next(iter(comp))),
                          "Nt (1e15 at/cm²)": round(Nt, 2) if shown else None,
-                         "fitted": ("yes" if fitted else "fixed"),
                          "status": status_text(e_i) if fitted else "fixed input",
                          "± counting": round(stat, 2) if shown else None,
                          "± stopping": round(s_stop, 2) if shown else None,
@@ -587,10 +805,13 @@ with tab2:
                          "± total": round(tot, 2) if shown else None,
                          "thickness (nm)": round(t_nm, 2) if t_nm else None,
                          "± (nm)": round(dt_nm, 2) if dt_nm else None,
-                         "density used (g/cm³)": (f"{float(rho):.2f} ({src})" if rho is not None else src)
+                         "density (g/cm³)": (f"{float(rho):.2f} ({src})" if rho is not None else src)
                          if i < len(stack) - 1 else "substrate"})
+        tab = pd.DataFrame(rows)
+        if out["inputs"]["dose_fitted"]:
+            tab = tab.drop(columns=["± dose"])         # the dose is a fit parameter: no separate dose term
         st.markdown("**Areal densities from the full-spectrum fit**")
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        dash_table(tab)
         st.caption("Counting errors: inverse Fisher information of the Poisson likelihood. Stopping and dose: shift "
                    "of the result when the fit is repeated with stopping × (1 + s) or dose × (1 + d)"
                    + (" (dose fitted, so no separate dose term; the stopping term includes its effect through the substrate)."
@@ -615,11 +836,19 @@ with tab2:
                                "relies on": f"stopping power; resolution bias ≈ {wdt['resolution bias']:+.2f}"})
         if checks:
             st.markdown("**Independent checks of the same spectrum**")
-            st.dataframe(pd.DataFrame(checks), hide_index=True, width="stretch")
+            dash_table(pd.DataFrame(checks))
         lines = {"fit": res["total"], **{k: v for k, v in res["parts"].items() if v.max() > 0.01 * res["total"].max()}}
-        x_dom = (float(res["Ec"].min()), float(res["Ec"].max()))
-        st.altair_chart(spectrum_chart(res["Ec"], y, lines, title="Measured spectrum and fit (energy after fitted calibration)",
-                                       log=st.toggle("log scale", source.startswith(("Measured", "Upload"))), x_domain=x_dom),
+        t_log, t_all = st.columns(2)
+        log_y = t_log.toggle("log scale", source.startswith(("Measured", "Upload")))
+        whole = t_all.toggle("whole energy range", False, help="Off: the plot shows the fit window only.")
+        if whole:
+            x_dom = (float(res["Ec"].min()), float(res["Ec"].max()))
+        else:
+            x_dom = (float(res["Ec_fit"].min()) - 30.0, float(res["Ec_fit"].max()) + 30.0)
+        sel = (res["Ec"] >= x_dom[0]) & (res["Ec"] <= x_dom[1])
+        st.altair_chart(spectrum_chart(res["Ec"][sel], np.asarray(y)[sel], {k: v[sel] for k, v in lines.items()},
+                                       title="Measured spectrum and fit (energy after fitted calibration)",
+                                       log=log_y, x_domain=x_dom),
                         width="stretch")
         st.altair_chart(residual_chart(res["Ec_fit"], (res["y_fit"] - res["mu_fit"]) / np.sqrt(res["mu_fit"]), x_dom),
                         width="stretch")
@@ -698,10 +927,13 @@ with tab3:
             st.markdown(f"#### Layer {i + 1} ({layer_name}): {el}/{other} = {ratio:.3f} ± {d_ratio:.3f}")
             if est[n]["status"] == "weak":
                 st.warning(f"Poorly determined: {est[n]['reason']}.")
-            st.dataframe(pd.DataFrame([{"quantity": f"atomic fraction of {el}", "value": round(x, 4),
-                                        "± counting statistics": round(err[n], 4), "± stopping": round(s_stop, 4),
-                                        "± dose": round(s_dose, 4), "± total": round(tot, 4),
-                                        f"{el}/{other}": round(ratio, 3)}]), hide_index=True, width="stretch")
+            frac_tab = pd.DataFrame([{"quantity": f"atomic fraction of {el}", "value": round(x, 4),
+                                      "± counting statistics": round(err[n], 4), "± stopping": round(s_stop, 4),
+                                      "± dose": round(s_dose, 4), "± total": round(tot, 4),
+                                      f"{el}/{other}": round(ratio, 3)}])
+            if out["inputs"]["dose_fitted"]:
+                frac_tab = frac_tab.drop(columns=["± dose"])
+            st.dataframe(frac_tab, hide_index=True, width="stretch")
             heavy = [e for e in comp if e not in ("O", "N", "C")]
             if len(heavy) == 2:
                 a, b = sorted(heavy, key=I.mass, reverse=True)
@@ -810,3 +1042,9 @@ CC BY 4.0 (HZDR Ion Beam Center).
 
 **Run alone.** `streamlit run app/pages/2_Thickness_and_Composition.py`
 """)
+
+with tab5:
+    physical_model()
+
+with tab6:
+    measured_data_figures()
