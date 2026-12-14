@@ -278,22 +278,11 @@ def physical_model():
 
 
 def measured_data_figures():
-    """Tab 6: the two figures on measured spectra (Fig. A5 from src/case_a_audit.py, the 46-spectra comparison
-    from src/plot_results.py); the numbers are those in docs/M2_artifacts_results.md (section E) and
-    docs/M2_methods_results.md."""
-    st.subheader("Case A: the Fe-oxide cap assumption")
-    st.write("HZDR Fe / Au / Cr / SiO₂ / Si spectra of Nichterwitz et al., Electrochim. Acta 415, 140170 (2022). "
-             "The authors' fits put the same thin Fe-oxide cap above the Fe layer in every spectrum.")
-    st.image(os.path.join(FIG_DIR, "fig_m2_caseA_cap_residuals.png"), width="stretch")
-    st.write(
-        "Spectrum 11_links refitted with the cap scaled by ×0.75, ×1.0 and ×1.25: the Fe layer goes from 45.7 "
-        "to 37.5 × 10¹⁵ atoms/cm², total Fe stays at 57.5–57.8, and the residuals are almost the same. Over the "
-        "eight spectra the Fe layer changes by 6–22 %, total Fe by at most 1.1 % in seven of them (2.5 % in "
-        "KL_83_24): these spectra do not decide how Fe splits between cap and layer. Fig. A5 of "
-        "docs/M2_artifacts_results.md (section E)."
-    )
-
+    """Tab 6: the 46 measured spectra compared with the authors' SIMNRA fits (figure from src/plot_results.py;
+    numbers as in docs/M2_methods_results.md, section C)."""
     st.subheader("46 measured spectra compared with the authors' SIMNRA fits")
+    st.write("Standard RBS spectra of electrodeposited Fe on Au / Cr / SiO₂ / Si from the HZDR Ion Beam Center "
+             "(dataset of Nichterwitz et al., RODARE 2022), each published with the authors' SIMNRA analysis.")
     st.image(os.path.join(FIG_DIR, "fig_m2_real_data.png"), width="stretch")
     st.write(
         "(b) Mean ± SD over the 46 spectra: Au +4.1 ± 2.3 %, total Fe −3.5 ± 2.9 % (full fit). (c) O/Si of the "
@@ -552,7 +541,8 @@ with tab1:
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={"edge (keV)": st.column_config.NumberColumn(format="%.1f"),
                                 "mass if at the surface (u)": st.column_config.NumberColumn(format="%.1f"),
-                                "±1σ (u)": st.column_config.NumberColumn(format="%.2f")})
+                                "±1σ (u)": st.column_config.NumberColumn(format="%.2f"),
+                                "candidates within 2σ": st.column_config.TextColumn(width=290)})
     if sub_text:
         st.info(sub_text)
     st.markdown(

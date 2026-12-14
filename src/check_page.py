@@ -74,10 +74,9 @@ if len(at.tabs) >= 6:
     kinds5 = [getattr(c, "type", "") for c in at.tabs[4].children.values()]
     kinds6 = [type(getattr(c, "proto", None)).__name__ for c in at.tabs[5].children.values()]
     check("tab 5: core formulas rendered as LaTeX (5 blocks)", kinds5.count("latex") == 5, str(kinds5))
-    figs = [os.path.join(os.path.dirname(PAGE), "..", "..", "docs", "figures", f)
-            for f in ("fig_m2_caseA_cap_residuals.png", "fig_m2_real_data.png")]
-    check("tab 6: both figures shown and present in docs/figures",
-          kinds6.count("ImageList") == 2 and all(os.path.isfile(f) for f in figs), str(kinds6))
+    fig = os.path.join(os.path.dirname(PAGE), "..", "..", "docs", "figures", "fig_m2_real_data.png")
+    check("tab 6: the 46-spectra figure shown and present in docs/figures",
+          kinds6.count("ImageList") == 1 and os.path.isfile(fig), str(kinds6))
 
 # ---------------------------------------------------------------- synthetic film, dose known
 at = new_app()
