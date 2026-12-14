@@ -263,12 +263,27 @@ The forward page supports a pure film on Si, an optional L’Ecuyer correction
 (default off), and download of a two-column expected spectrum. It scales
 the existing forward model's yield to the charge state selected in the
 app, using the same dose conversion as the inverse and detection pages.
+The count metrics sum the displayed channels for the total, selected film,
+and Si substrate using the current broadening setting.
+In **Make a synthetic spectrum**, **Resample** draws new Poisson counts at
+the same measurement settings. Changing fit options keeps the sampled
+spectrum. Use **Advanced settings → Noise seed** and enter **1** to
+reproduce the handbook example. Fit again after resampling.
 The standalone inverse page remains available through
 `python -m streamlit run app/pages/2_Thickness_and_Composition.py`.
 The detection page assumes a pure surface film, a Si substrate, a fixed
 energy window, and a known flat background. Fit and detection windows are
 page-specific. The measured inverse fitted dose is shown in the inverse
-result and is not automatically reused on the detection page.
+result and is not automatically reused on the detection page. The power
+curve displays areal density in scientific notation (atoms/cm²).
+
+Forward simulation has **Simulation** and **Physical model** tabs. The
+model notes cover charge, solid angle and film units, elastic scattering
+kinematics, energy loss, Rutherford yield, optional L’Ecuyer screening
+and Gaussian detector resolution. Detection limit has **Calculation**
+and **Physical model** tabs. Its model notes explain the window sum,
+Poisson threshold, target detection probability, coverage search,
+bulk-equivalent thickness and assumptions about the blank and background.
 
 ### Confirm before the team demo
 
@@ -291,11 +306,17 @@ result and is not automatically reused on the detection page.
 Open **Case Studies** from the Streamlit sidebar. Each tab uses saved case
 conditions independently of the beam and dose controls on the analysis pages.
 
-- **Case A** selects an HZDR oxide-cap sensitivity sample and compares the
-  fitted Fe layer with total Fe. Expand the measured spectrum for the selected
-  sample or the separately labeled KL_83_1 saved fit and residuals.
-- **Case B** shows Member 1's comparison figure. Select abrupt, roughness or
-  diffusion to read the corresponding saved valley counts from Table 10.
+- **Case A** compares fitted Fe and total Fe for HZDR samples with Fe on
+  Au/Cr/SiO₂/Si and an iron oxide cap where present. The multiplier scales
+  the fixed Fe₀.₄O₀.₆ cap from its nominal 40 × 10¹⁵ atoms/cm². Total Fe
+  equals fitted Fe layer plus 0.40 times the scaled cap areal density.
+  The selected measured trace uses its acquisition-file calibration. The
+  fixed KL_83_1 fit and residuals use fitted energy calibration. The two
+  panels label their input files.
+- **Case B** shows Member 1's simulated roughness and diffusion comparison.
+  Select abrupt, roughness or diffusion to read the 1696–1760 keV valley
+  counts from Table 10. [Chambers et al. (2010)](https://doi.org/10.1016/j.surfrep.2010.09.001)
+  provides the experimental background.
 - **Case C** places the digitized Figure 4 shapes next to the simulated
   scenarios. Use the FWHM selector to filter the saved shape metrics and the
   density selector to compare the two equivalent thicknesses. The figure

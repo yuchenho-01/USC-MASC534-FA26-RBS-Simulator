@@ -17,9 +17,4 @@ selected = st.navigation([
     st.Page("pages/3_Detection_Limit.py", title="Detection limit"),
     st.Page("pages/4_Case_Studies.py", title="Case Studies"),
 ])
-with st.sidebar:
-    with st.expander("Team checks before release"):
-        st.write("Confirm the demonstration charge state, the recorded dose unit and detector solid angle.")
-        st.write("Confirm the final team branch and whether to enable screening in the joint comparison.")
-        st.write("For measured detection limits, check the window and how the blank background was estimated.")
 selected.run()

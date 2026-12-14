@@ -16,6 +16,7 @@ or as a page of the team app (Member 3 integrates it; files in app/pages/ become
 """
 import os
 import sys
+from secrets import randbelow
 
 import altair as alt
 import numpy as np
@@ -254,8 +255,17 @@ with st.sidebar:
         if integrated:
             t_nm = control(st.slider, "inverse.synthetic", "Thickness (nm)", 30.0,
                            min_value=1.0, max_value=300.0)
-            seed = control(st.number_input, "inverse.synthetic", "Noise seed", 1,
-                           min_value=0, max_value=10_000)
+            seed_state = "rbs.inverse.synthetic.seed"
+            seed_widget = "rbs.inverse.synthetic.seed_input"
+            seed = st.session_state.get(seed_state, 1)
+            if st.button("Resample", help="Draw new Poisson counts with the same sample and beam settings."):
+                # Choose a different seed and keep it across fitting reruns and navigation.
+                st.session_state[seed_widget] = (seed + 1 + randbelow(10_000)) % 10_001
+            st.session_state.setdefault(seed_widget, seed)
+            with st.expander("Advanced settings"):
+                seed = st.number_input("Noise seed", min_value=0, max_value=10_000,
+                                       key=seed_widget, help="Use 1 to reproduce the handbook example.")
+            st.session_state[seed_state] = seed
         else:
             t_nm = st.slider("Thickness (nm)", 1.0, 300.0, 30.0)
             seed = st.number_input("Noise seed", 0, 10_000, 1)

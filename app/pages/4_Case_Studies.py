@@ -26,6 +26,8 @@ def case_a_spectra():
 def case_a():
     st.header("Case A · Fe layer and oxide cap")
     st.write("How does the assumed oxide cap affect the fitted Fe layer and total Fe?")
+    st.write("HZDR sample stack, surface to substrate: Fe oxide cap (where present), "
+             "electrodeposited Fe, Au, Cr, SiO₂, Si(100). Au is a buried layer in the sample.")
     caps = pd.read_csv(DOCS / "results/real_data_cap_sensitivity.csv")
     name = st.selectbox("Cap-sensitivity sample", sorted(caps["sample"].unique()), key="case_a_sample")
     rows = caps.loc[caps["sample"] == name].sort_values("cap_factor")
@@ -43,7 +45,9 @@ def case_a():
     st.dataframe(rows.rename(columns={"cap_factor": "Cap multiplier", "Fe": "Fe layer",
                                     "Fe_total": "Total Fe"}),
                  hide_index=True, width="stretch")
-    st.caption("Fe and Au columns use 10¹⁵ atoms/cm². Cap composition stays fixed. "
+    st.caption("Fe and Au columns use 10¹⁵ atoms/cm². The Fe₀.₄O₀.₆ cap composition is held fixed. "
+               "Each multiplier scales its nominal 40 × 10¹⁵ atoms/cm² before the Fe layer is refitted. "
+               "Total Fe = fitted Fe layer + 0.40 × fixed cap areal density. "
                "Source: docs/results/real_data_cap_sensitivity.csv.")
     spectra = case_a_spectra().get(name, [])
     if len(spectra) == 1:
@@ -54,11 +58,14 @@ def case_a():
                 x=alt.X("energy:Q", title="Energy from file calibration (keV)"),
                 y=alt.Y("counts:Q", title="Counts per channel"),
             ).interactive(), width="stretch")
-            st.caption("This trace uses the acquisition file calibration.")
-    with st.expander("Saved fit and residuals · KL_83_1 reference"):
+            raw_path = Path(spectra[0]).relative_to(ROOT).as_posix()
+            st.caption(f"Sample {name}. Source: {raw_path}. This trace uses the acquisition file calibration.")
+    with st.expander("Fixed reference: KL_83_1 fit and residuals"):
         st.image(DOCS / "figures/fig_m2_real_example.png", width="stretch")
-        st.caption("Fixed reference figure for KL_83_1. The sample selector above controls "
-                   "the cap study and measured trace.")
+        st.caption("Yukai’s saved fit and residuals (docs/figures/fig_m2_real_example.png). "
+                   "Inputs in data/real_hzdr/18_04_09: KL_83_1 and KL_83_1_RBS.nra. "
+                   "The figure uses the energy calibration from the fit. "
+                   "The sample selector updates the cap study and measured trace only.")
     st.page_link("pages/2_Thickness_and_Composition.py", label="Open the full inverse analysis")
 
 
@@ -84,6 +91,8 @@ def case_b():
     st.caption("Saved run: 2 MeV, incidence 60°, scattering 150°, 15 keV FWHM. "
                "Valley window: 1696–1760 keV.")
     st.image(DOCS / "artifact_caseB.png", width="stretch")
+    st.caption("Member 1 simulation (docs/artifact_caseB.png). Experimental background: "
+               "[Chambers et al. (2010)](https://doi.org/10.1016/j.surfrep.2010.09.001).")
     scenario = st.radio("Select the valley-count scenario", ["Abrupt", "Roughness", "Diffusion"],
                         horizontal=True, key="case_b_scenario")
     counts = case_b_table()
