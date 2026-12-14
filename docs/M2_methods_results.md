@@ -199,14 +199,16 @@ identifiable causes:
   For Fe the same decomposition predicts +1.1 % against −2.2 % observed: the window also holds Cr counts, and
   about 3 % remain unexplained, comparable to the scatter. *(`src/validate_real_data.py windows`,
   `docs/results/real_data_simnra_windows.csv`)*
-* **Hand-set reference values.** Many SIMNRA values are round numbers (the cap is 40 × 10¹⁵ at/cm² in every
+* **Round-number reference values.** Many SIMNRA values are round numbers (the cap is 40 × 10¹⁵ at/cm² in every
   capped file; SiO₂ is 650, 670 or 700), so a few-percent scatter between the two analyses is expected.
 * **The fixed cap.** In 8 representative capped spectra we scaled the fixed cap's areal density by 0.75 and
   1.25 (±10 × 10¹⁵ at/cm², composition kept at Fe₀.₄O₀.₆) and refitted. Total Fe changed by at most 1.1 % in
   seven of them and by 2.5 % in one, Au by at most 0.3 % and O/Si by at most 0.04, while the Fe layer alone
   changed by 6–22 %: the Fe layer absorbs the change. Within this test, total Fe and Au are insensitive to the
-  cap assumption and the Fe layer alone is not, which is why we compare total Fe. The cap's composition was
-  not varied.
+  cap assumption and the Fe layer alone is not, which is why we compare total Fe. This is the sensitivity to
+  one assumption, not the precision of total Fe (the resolution treatment alone moves it by 7 %, C.3); the
+  three cap assumptions also leave similar residuals around the Fe signal (`M2_artifacts_results.md` E.2). The cap's
+  composition was not varied.
   *(`src/validate_real_data.py cap`, `docs/results/real_data_cap_sensitivity.csv`)*
 
 Thicknesses follow with bulk densities (Au 19.32, Fe 7.87, Cr 7.19, SiO₂ 2.20 g/cm³); for KL_83_1:
@@ -380,9 +382,13 @@ ratio overestimates O/Ti by 14 %, the fit is within 1 %, and gas-phase O stoppin
   built-in dose error), so with "dose from charge" the analysis assumes the true dose unless an error is
   built in.
 * **Requirements.** Streamlit ≥ 1.51 (1.50 fails on `st.altair_chart(width=…)`; the page says so instead of
-  crashing). Each session's oxygen-stopping choice and the temporary stopping scaling of the systematic
-  refits are kept per thread and applied only during Member 2's own calls into `rbs_sim`, so they do not
-  change Member 1's simulator or another session.
+  crashing). Each session's oxygen-stopping choice, the temporary stopping scaling of the systematic refits
+  and the screening choice are kept per thread and applied only during Member 2's own calls into `rbs_sim`,
+  by temporarily changing shared state of `rbs_sim` under a lock. Member 2 sessions therefore never see each
+  other's choices, but a call into `rbs_sim` from another thread that does not take the same lock (for
+  example a Member 1 page in the same app) can see them while a Member 2 calculation runs. Before such a page
+  is added, either wrap its calls in `with rbs_inverse.STOPPING_LOCK:` or make the isolation per thread, and
+  test the screening and the oxygen / stopping tables separately.
 * **Page and batch.** The page runs the same fit as `src/real_data.py` plus a coarse start search, so
   unrounded values can differ in the last digits; for KL_83_1 they agree at the displayed precision.
 

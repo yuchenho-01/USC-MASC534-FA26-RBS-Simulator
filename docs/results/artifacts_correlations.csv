@@ -1,0 +1,9 @@
+pair,corr,err_a_pct,err_b_pct,status
+"oxide cap Nt vs Fe layer Nt (Case A stack, cap free)",-0.9895759812744599,4.329046176426457,2.4738089483767074,ok/ok
+"Au Nt vs FWHM, Au 30e15 at/cm2 (~5 nm), dose from charge",-0.07146548888520111,0.33558115677763417,0.28967292344477014,
+"Au Nt vs FWHM, Au 30e15 at/cm2 (~5 nm), dose from substrate",-0.07890340490576661,0.3679190414953356,0.28969467192251835,
+"Au Nt vs FWHM, Au 60e15 at/cm2 (~10 nm), dose from charge",-0.2296539246734973,0.19497370484230223,0.2564812796130531,
+"Au Nt vs FWHM, Au 60e15 at/cm2 (~10 nm), dose from substrate",-0.25373906877419505,0.21603032776209524,0.25789266132658617,
+"Au Nt vs FWHM, Au 300e15 at/cm2 (~51 nm), dose from charge",-0.381817214000087,0.04046517881112177,0.2771961226516045,
+"Au Nt vs FWHM, Au 300e15 at/cm2 (~51 nm), dose from substrate",-0.3965827270590361,0.04227777817135442,0.2790156526617959,
+"data with stopping +4 %, dose fitted from the substrate: dose shift / Au Nt shift (%)",nan,-3.7450460800609098,3.826517008709285,"shifts, not errors"

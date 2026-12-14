@@ -9,6 +9,7 @@ fit, and restoring it shows them again; a window without signal is reported as '
 a number; a dose error built into a synthetic spectrum moves the result by that amount; the layer presets
 stay the same after a fit (which changes the calibration used in tab 1)."""
 import os
+import re
 import sys
 
 import numpy as np
@@ -64,6 +65,19 @@ def new_app():
     return at
 
 
+# ---------------------------------------------------------------- tabs 5-6: physical model and the figures
+at = new_app()
+no_exception(at, "default page")
+labels = [t.label for t in at.tabs]
+check("tabs 5-6 present", labels[4:6] == ["⑤ Physical model", "⑥ Measured-data results"], str(labels))
+if len(at.tabs) >= 6:
+    kinds5 = [getattr(c, "type", "") for c in at.tabs[4].children.values()]
+    kinds6 = [type(getattr(c, "proto", None)).__name__ for c in at.tabs[5].children.values()]
+    check("tab 5: core formulas rendered as LaTeX (5 blocks)", kinds5.count("latex") == 5, str(kinds5))
+    fig = os.path.join(os.path.dirname(PAGE), "..", "..", "docs", "figures", "fig_m2_real_data.png")
+    check("tab 6: the 46-spectra figure shown and present in docs/figures",
+          kinds6.count("ImageList") == 1 and os.path.isfile(fig), str(kinds6))
+
 # ---------------------------------------------------------------- synthetic film, dose known
 at = new_app()
 widget(at.sidebar.radio, "Source").set_value("Make a synthetic spectrum").run()
@@ -100,8 +114,9 @@ widget(at.number_input, "Fit window from (keV)").set_value(2060.0).run()
 fit(at)
 no_exception(at, "empty-window fit")
 tab = layer_table(at)
-check("empty window: areal density not shown", tab is not None and (tab.iloc[0]["Nt (1e15 at/cm²)"] is None
-                                                                    or np.isnan(tab.iloc[0]["Nt (1e15 at/cm²)"])))
+_nt = tab.iloc[0]["Nt (1e15 at/cm²)"] if tab is not None else 0.0     # the page prints a missing value as '—'
+check("empty window: areal density not shown",
+      tab is not None and (_nt is None or _nt == "—" or (isinstance(_nt, float) and np.isnan(_nt))), str(_nt))
 check("empty window: error message shown", any("cannot be determined" in e.value for e in at.error),
       " | ".join(e.value[:120] for e in at.error))
 check("empty window: metric says 'not'", "not" in str({m.label: m.value for m in at.metric}.get("parameters determined")))
@@ -138,6 +153,25 @@ check("blind test, changed angle: tab 1 back on the file calibration",
 widget(at.sidebar.number_input, "Scattering angle θ (deg)").set_value(170.0).run()
 check("blind test, angle restored: results shown again", has_results(at))
 
+# ---------------------------------------------------------------- blind test D: the substrate edge in tab 1
+# the Si substrate lies under the Au-Ag film: read as a surface edge it looks like Al (reviewer note 1)
+at = new_app()
+widget(at.sidebar.radio, "Source").set_value("Blind test spectrum (synthetic)").run()
+widget(at.selectbox, "File").set_value("blind_D.csv").run()
+no_exception(at, "blind_D source")
+note = " ".join(i.value for i in at.info if "looks like the substrate" in i.value)
+edge_notes = " ".join(str(n) for n in at.dataframe[0].value["note"])
+check("blind_D, tab 1: substrate edge explained (reads as Al; Si needs the energy loss of the film above)",
+      "looks like the substrate" in note and "(Si)" in note and "substrate under the layers above" in edge_notes, note[:160])
+widget(at.selectbox, "Starting layer stack").set_value("two-metal film on Si: Au–Ag (alloy)").run()
+widget(at.checkbox, "Propagate stopping/dose errors by refitting").uncheck().run()
+fit(at)
+no_exception(at, "blind_D fit")
+note = " ".join(i.value for i in at.info if "looks like the substrate" in i.value)
+m_ = re.search(r"([+-]\d+\.\d) keV from the measured edge", note)
+check("blind_D after the fit: the fitted film puts the Si substrate edge within 3 keV of the measured edge",
+      m_ is not None and abs(float(m_.group(1))) < 3.0, note[-110:])
+
 # ---------------------------------------------------------------- measured spectrum (slow)
 if "--full" in sys.argv:
     at = new_app()
@@ -153,6 +187,14 @@ if "--full" in sys.argv:
     totals = [f for f in frames if "SIMNRA" in f.columns and "element (all layers above the substrate)" in f.columns]
     check("measured fit: layer-by-layer SIMNRA comparison shown (same structure)", bool(layer_cmp))
     check("measured fit: element totals compared", bool(totals))
+    # tab 1: the Si substrate edge has a lighter (O) edge below it, so it is not the lowest edge
+    edges_tab = next(df.value for df in at.dataframe if "mass if at the surface (u)" in df.value.columns)
+    sub = [i for i, n in enumerate(edges_tab["note"]) if str(n).startswith("substrate")]
+    note = " ".join(i.value for i in at.info if "looks like the substrate" in i.value)
+    m_ = re.search(r"([+-]\d+\.\d) keV from the measured edge", note)
+    check("KL_83_1, tab 1: the Si substrate edge is found above a lighter edge and lands within 3 keV after the fit",
+          len(sub) == 1 and sub[0] < len(edges_tab) - 1 and "Si substrate" in note
+          and m_ is not None and abs(float(m_.group(1))) < 3.0, note[-110:])
     if totals:
         t = totals[0].set_index("element (all layers above the substrate)")
         d_au = float(t.loc["Au", "difference"].rstrip(" %"))

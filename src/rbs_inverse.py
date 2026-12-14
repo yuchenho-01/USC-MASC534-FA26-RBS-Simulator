@@ -61,12 +61,20 @@ if "Cr" not in R.STOPPING_TABLES and {"Ti", "Fe"} <= set(R.STOPPING_TABLES):
 # 0.6-1.7 MeV He (compare ASTAR's SiO2 compound table). The solid-phase O stopping below is derived
 # from ASTAR's SiO2 and Si tables:  eps_O,solid = (3 eps_SiO2 - eps_Si) / 2.
 #
-# Member 2's stopping choices (oxygen phase, and a scale factor used to propagate the stopping-power
-# uncertainty) are NOT written into rbs_sim permanently. They are kept per thread (each Streamlit session
-# runs in its own thread) and applied to rbs_sim.STOPPING_TABLES only for the duration of each call that
-# Member 2 makes into the simulator (block `m2_stopping`), under STOPPING_LOCK; rbs_sim's own tables are
-# restored afterwards. So importing this module does not change Member 1's simulator, and two sessions of
-# the team app cannot pick up each other's oxygen choice or a temporarily scaled table.
+# Member 2's physics choices -- oxygen phase, a stopping scale factor (to propagate the stopping-power
+# uncertainty) and electron screening (below) -- are stored per thread (each Streamlit session runs in its own
+# thread) and are NOT written into rbs_sim permanently. They act only inside the block `m2_stopping`, which
+# TEMPORARILY CHANGES SHARED MODULE STATE of rbs_sim (STOPPING_TABLES for the oxygen phase and the scale
+# factor, rutherford_cross_section for screening) under STOPPING_LOCK and restores it on exit. Importing this
+# module changes nothing.
+# Concurrency boundary: the lock protects only calls that take the same lock. All of Member 2's code does, so
+# two Member 2 sessions never see each other's choices. A direct call into rbs_sim from another thread (e.g. a
+# Member 1 page in the same app) does not take the lock; while a Member 2 block is open it sees the temporary
+# tables AND the screened cross section (about -2 % on Au with Andersen screening), and rbs_sim's own
+# screening switch then raises the double-screening error. Until there is real per-thread isolation (planned
+# before Member 1's page joins the same app; rbs_sim taking these choices as arguments), such calls should be
+# wrapped in `with rbs_inverse.STOPPING_LOCK:`. The isolation must be tested separately for the screening and
+# for the oxygen / stopping tables, since they are patched in different places.
 _O_GAS = R.STOPPING_TABLES.get("O")
 DEFAULT_OXYGEN_PHASE = "solid"
 STOPPING_LOCK = threading.RLock()
@@ -93,11 +101,61 @@ _O_SOLID = _solid_oxygen_table() if (_O_GAS is not None and "Si" in R.STOPPING_T
 
 
 def _state():
-    """This thread's stopping choices: oxygen phase, stopping scale factor, nesting depth of m2_stopping."""
+    """This thread's physics choices: oxygen phase, stopping scale factor, electron screening of the cross
+    section, nesting depth of m2_stopping."""
     if not hasattr(_tls, "phase"):
         _tls.phase = DEFAULT_OXYGEN_PHASE if _O_SOLID is not None else "gas"
         _tls.factor, _tls.depth = 1.0, 0
+    if not hasattr(_tls, "screen"):
+        _tls.screen = None
     return _tls
+
+
+# ---------------- electron screening of the Rutherford cross section ----------------
+# The bare Rutherford formula treats both nuclei as point charges. The atomic electrons screen the nuclear
+# charges and lower the cross section by a factor F < 1 that grows with Z2 and falls with energy
+# (L'Ecuyer et al., Nucl. Instrum. Methods 160 (1979) 337; Andersen et al., Phys. Rev. A 21 (1980) 1891).
+# E_c is the centre-of-mass energy in keV:
+#   L'Ecuyer : F = 1 - 0.049 Z1 Z2^(4/3) / E_c   (rbs_sim.screening_factor_lecuyer; 0.04873 if that is absent)
+#   Andersen : F = (1 + V1/(2E_c))^2 / {1 + V1/E_c + [V1/(2 E_c sin(theta_c/2))]^2}^2,
+#              V1 = 0.04873 Z1 Z2 (Z1^(2/3) + Z2^(2/3))^(1/2) keV, theta_c = centre-of-mass scattering angle
+# Member 1's rbs_sim has its own optional switch (simulate(..., screening="lecuyer"), default off). Member 2
+# applies a screening choice only inside m2_stopping (same mechanism, and same concurrency boundary, as the
+# oxygen choice: see the note above STOPPING_LOCK), and its 'lecuyer' option uses rbs_sim's own L'Ecuyer factor
+# when it exists, so the team has one L'Ecuyer formula; 'andersen' (the model used by SIMNRA) exists only here.
+# A cross section that is screened twice raises an error.
+SCREENING_MODELS = (None, "lecuyer", "andersen")
+
+
+def screening_factor(Z2, M2, E_keV, theta_deg, model, Z1=R.Z_HE, M1=R.M_HE):
+    """Ratio screened / bare Rutherford cross section at lab energy E_keV (keV) and lab angle theta_deg."""
+    E = np.asarray(E_keV, float)
+    if model is None:
+        return np.ones_like(E)
+    Ec = E * M2 / (M1 + M2)
+    if model == "lecuyer":
+        if hasattr(R, "screening_factor_lecuyer"):          # Member 1's implementation (constant 0.049)
+            return np.asarray(R.screening_factor_lecuyer(E * 1e3, Z1, M1, Z2, M2), float)
+        return 1.0 - 0.04873 * Z1 * Z2 ** (4.0 / 3.0) / Ec
+    if model == "andersen":
+        V1 = 0.04873 * Z1 * Z2 * np.sqrt(Z1 ** (2.0 / 3.0) + Z2 ** (2.0 / 3.0))
+        th = np.radians(theta_deg)
+        thc = th + np.arcsin(np.clip(M1 / M2 * np.sin(th), -1.0, 1.0))
+        r = V1 / Ec
+        return (1.0 + 0.5 * r) ** 2 / (1.0 + r + (0.5 * r / np.sin(thc / 2.0)) ** 2) ** 2
+    raise ValueError(f"unknown screening model {model!r}; use one of {SCREENING_MODELS}")
+
+
+def _screened(bare, model):
+    """rbs_sim's cross section multiplied by this thread's screening factor. Accepts rbs_sim's own `screening`
+    keyword (newer rbs_sim) but refuses to screen twice."""
+    def cross_section(E_eV, Z1, M1, Z2, M2, theta_deg, screening=None):
+        if screening is not None:
+            raise ValueError("screening requested both in rbs_sim (screening=...) and in Member 2's "
+                             "rbs_inverse.screening(); use one of them")
+        return bare(E_eV, Z1, M1, Z2, M2, theta_deg) * screening_factor(
+            Z2, M2, np.asarray(E_eV, float) / 1e3, theta_deg, model, Z1, M1)
+    return cross_section
 
 
 def __getattr__(name):                      # rbs_inverse.OXYGEN_PHASE: this thread's current choice
@@ -108,9 +166,10 @@ def __getattr__(name):                      # rbs_inverse.OXYGEN_PHASE: this thr
 
 @contextlib.contextmanager
 def m2_stopping():
-    """Inside the block rbs_sim uses this thread's choices (oxygen phase, stopping scale factor); its own
-    tables are restored on exit. Holds STOPPING_LOCK, so any code that also takes the lock (all of
-    Member 2's code does) never sees the temporary tables of another thread. Nested blocks are free."""
+    """Inside the block rbs_sim uses this thread's choices (oxygen phase, stopping scale factor, screening);
+    its tables and cross section are restored on exit. Holds STOPPING_LOCK, so code that also takes the lock
+    (all of Member 2's code does) never sees another thread's temporary state; a call into rbs_sim that does
+    not take the lock can see it (see the note above STOPPING_LOCK). Nested blocks are free."""
     s = _state()
     with STOPPING_LOCK:
         if s.depth:
@@ -121,6 +180,7 @@ def m2_stopping():
                 s.depth -= 1
             return
         saved = dict(R.STOPPING_TABLES)
+        bare = R.rutherford_cross_section
         s.depth = 1
         try:
             if s.phase == "solid" and _O_SOLID is not None and "O" in saved:
@@ -128,10 +188,13 @@ def m2_stopping():
             if s.factor != 1.0:
                 for sym, (Et, et) in list(R.STOPPING_TABLES.items()):
                     R.STOPPING_TABLES[sym] = (Et, et * s.factor)
+            if s.screen is not None:
+                R.rutherford_cross_section = _screened(bare, s.screen)
             yield
         finally:
             R.STOPPING_TABLES.clear()
             R.STOPPING_TABLES.update(saved)
+            R.rutherford_cross_section = bare
             s.depth = 0
 
 
@@ -158,11 +221,33 @@ def oxygen_phase(phase):
         s.phase = previous
 
 
+def set_screening(model=None):
+    """Electron screening of the cross section for Member 2's calculations in the calling thread:
+    None (bare Rutherford, as rbs_sim; the default), 'lecuyer' or 'andersen'."""
+    if model not in SCREENING_MODELS:
+        raise ValueError(f"unknown screening model {model!r}; use one of {SCREENING_MODELS}")
+    _state().screen = model
+
+
+@contextlib.contextmanager
+def screening(model):
+    """Use a screening model inside a with-block (fit, model curve and chi-square computed inside the block
+    all use it), then restore the previous choice."""
+    s = _state()
+    previous = s.screen
+    set_screening(model)
+    try:
+        yield
+    finally:
+        s.screen = previous
+
+
 @contextlib.contextmanager
 def scaled_stopping(factor):
     """Multiply every tabulated stopping power by `factor` for Member 2's calculations inside a
     with-block (used to propagate a stopping-power uncertainty by repeating an analysis, or to generate
-    perturbed test spectra). Affects only the calling thread."""
+    perturbed test spectra). The choice belongs to the calling thread; while it is applied, the concurrency
+    note above STOPPING_LOCK holds."""
     s = _state()
     previous = s.factor
     s.factor = previous * factor
@@ -206,6 +291,13 @@ class Setup:
     alpha_deg: float = 0.0          # incidence angle from the surface normal (IBM geometry)
     psr: float = 3.12e11            # = 10 uC of He+ x 5 msr
     fwhm_keV: float = 15.0          # detector resolution
+    # sample artifacts (see model_spectrum): {layer index: sigma / mean areal density} for a rough layer
+    # (Gamma distribution of local areal densities, Mayer, NIM B 194 (2002) 177), and {i: s in 1e15 at/cm^2}
+    # (standard deviation s of an erfc-shaped intermixing profile) between layers i and i+1
+    rough: dict = field(default_factory=dict)
+    mix: dict = field(default_factory=dict)
+    rough_nodes: int = 16           # equal-probability quantile nodes of the thickness distribution
+    mix_sublayers: int = 8          # sublayers of an intermixing zone
 
     @property
     def beta_deg(self):
@@ -264,7 +356,9 @@ def K(sym, setup):
 def sigma(sym, E_keV, setup):
     """Rutherford cross section [cm^2/sr] of element sym at ion energy E_keV."""
     Z2, M2, _ = R.ELEMENTS[sym]
-    return R.rutherford_cross_section(np.asarray(E_keV, float) * 1e3, R.Z_HE, R.M_HE, Z2, M2, setup.theta_deg)
+    with m2_stopping():                       # applies this thread's screening choice, if any
+        return R.rutherford_cross_section(np.asarray(E_keV, float) * 1e3, R.Z_HE, R.M_HE, Z2, M2,
+                                          setup.theta_deg)
 
 
 def _eps_raw(E_keV, comp):
@@ -314,13 +408,119 @@ def _rebin(E_fine, y_fine, E_out):
     return np.diff(np.interp(edges, fine_edges, cum, left=0.0, right=cum[-1]))
 
 
+def gamma_nodes(mean, rel_sigma, n=16):
+    """Local areal densities of a rough layer: n equal-probability nodes of a Gamma distribution with the
+    given mean and relative standard deviation (Mayer, NIM B 194 (2002) 177: alpha = 1/rel^2, only
+    positive thicknesses). Node k is the (k+0.5)/n quantile; the nodes are rescaled so that their mean is
+    exactly `mean` (the layer keeps its number of atoms). Returns (values, weights)."""
+    from scipy import stats
+    if rel_sigma <= 1e-4 or mean <= 0:
+        return np.array([float(mean)]), np.array([1.0])
+    a = 1.0 / rel_sigma ** 2
+    q = (np.arange(n) + 0.5) / n
+    if a > 1e4:                                    # Gamma -> Gaussian for very small roughness
+        d = mean * (1.0 + rel_sigma * stats.norm.ppf(q))
+    else:
+        d = stats.gamma.ppf(q, a, scale=mean / a)
+    d = d * mean / d.mean()
+    return d, np.full(n, 1.0 / n)
+
+
+MIX_ZONE = 2.5          # an intermixing zone runs from -2.5 s to +2.5 s
+MIX_MAX_SHARE = 0.95    # the zones may take at most this share of any layer's areal density
+
+
+def mix_cuts(sample, mix):
+    """Areal density (1e15 at/cm^2) that each intermixed interface takes from EACH of its two neighbours:
+    {i: c_i}, i = interface between layers i and i+1. Starts from c_i = 2.5 s_i, then
+      (1) c_i <= 0.95 x the areal density of either neighbour;
+      (2) a layer between two intermixed interfaces gives c_(j-1) + c_j <= 0.95 x its areal density; if the
+          two zones together would take more, both are scaled down by the same factor (their ratio is kept).
+    Without (2) a thin layer mixed on both sides could be given away twice: its pure core would get a
+    negative areal density and the simulator, which clips it to zero, would see more atoms than the sample
+    has. Scaling only lowers the c_i, so one pass from the top satisfies (1) and (2) everywhere."""
+    cut = {}
+    for i, sig in mix.items():
+        i = int(i)
+        if sig > 0 and i + 1 < len(sample):
+            cut[i] = min(MIX_ZONE * sig, MIX_MAX_SHARE * sample[i][1], MIX_MAX_SHARE * sample[i + 1][1])
+    for j in range(1, len(sample) - 1):
+        if j - 1 in cut and j in cut:
+            total, cap = cut[j - 1] + cut[j], MIX_MAX_SHARE * sample[j][1]
+            if total > cap:
+                cut[j - 1] *= cap / total
+                cut[j] *= cap / total
+    return cut
+
+
+def applied_mix(sample, mix):
+    """{i: (s_input, s_applied)} for each intermixed interface. s_applied < s_input when a thin layer limits
+    the zone (see mix_cuts); report s_applied, since that is the width the model actually used."""
+    cut = mix_cuts(sample, mix)
+    return {i: (float(mix.get(i, mix.get(str(i)))), cut[i] / MIX_ZONE) for i in sorted(cut)}
+
+
+def intermix(sample, slabs, mix, n_sub=8):
+    """Replace sharp interfaces by intermixed (diffuse) interfaces. mix = {i: s}: the concentration of layer
+    i's material across the interface with layer i+1 follows 0.5*erfc(z / (sqrt(2) s)) (a Gaussian-broadened
+    step, the shape of a diffusion profile), with s in 1e15 at/cm^2. The zone z = -2.5 s ... +2.5 s is cut into
+    n_sub sublayers; each neighbour gives 2.5 s of its own areal density (limited as in mix_cuts, which then
+    reduces s; applied_mix reports the width actually used), and because the profile is antisymmetric every
+    element keeps its number of atoms. Returns (sample, slabs) with the sublayers inserted (2 integration
+    slabs each, independent of s, so the model stays smooth in s)."""
+    from scipy.special import erfc
+    cut = mix_cuts(sample, mix)
+    out, sl = [], []
+    for i, ((comp, Nt), ns) in enumerate(zip(sample, slabs)):
+        out.append((comp, Nt - cut.get(i, 0.0) - cut.get(i - 1, 0.0)))
+        sl.append(ns)
+        if i in cut:
+            up, lo = comp, sample[i + 1][0]
+            tu, tl = sum(up.values()), sum(lo.values())
+            c_half, s_eff = cut[i], cut[i] / MIX_ZONE
+            z = -c_half + (np.arange(n_sub) + 0.5) * 2 * c_half / n_sub
+            f = 0.5 * erfc(z / (np.sqrt(2.0) * s_eff))
+            f = f - (f.sum() - 0.5 * n_sub) / n_sub          # exact conservation after discretisation
+            for fk in np.clip(f, 0.0, 1.0):
+                c = {el: fk * up.get(el, 0.0) / tu + (1 - fk) * lo.get(el, 0.0) / tl for el in set(up) | set(lo)}
+                out.append((c, 2.0 * c_half / n_sub))
+                sl.append(2)
+    return out, sl
+
+
+def _variants(sample, slabs, setup):
+    """[(weight, sample, slabs)] whose weighted sum of spectra is the spectrum of the sample with the
+    roughness and intermixing in setup.rough / setup.mix (one rough layer at a time; no correlation between
+    the local thicknesses seen on the way in and out, as in Mayer 2002)."""
+    rough = {int(i): v for i, v in (setup.rough or {}).items() if v > 1e-4}
+    if len(rough) > 1:
+        raise ValueError("roughness can be given for one layer at a time")
+    base = [(1.0, sample)]
+    if rough:
+        (i, rel), = rough.items()
+        if i >= len(sample) - 1:
+            raise ValueError("the substrate cannot be the rough layer in this model")
+        d, w = gamma_nodes(sample[i][1], rel, setup.rough_nodes)
+        base = [(wk, [(c, dk if j == i else Nt) for j, (c, Nt) in enumerate(sample)]) for dk, wk in zip(d, w)]
+    mix = {int(i): v for i, v in (setup.mix or {}).items() if v > 0}
+    return [(wk, *(intermix(s, slabs, mix, setup.mix_sublayers) if mix else (s, slabs))) for wk, s in base]
+
+
 def model_spectrum(sample, setup, E_keV, slabs=None, by_element=False, fine_keV=0.5, broaden=True):
     """Expected counts in channels centred at E_keV (keV, uniform spacing), with detector resolution.
-    by_element=True also returns {element: counts}."""
+    by_element=True also returns {element: counts}. A rough layer (setup.rough) is the weighted sum of
+    smooth-layer spectra over its thickness distribution; intermixed interfaces (setup.mix) are graded
+    sublayers."""
     slabs = slabs or _slab_counts(sample)
-    with m2_stopping():
-        r = R.simulate(setup.E0_keV, setup.theta_deg, _to_layers(sample, slabs), alpha_deg=setup.alpha_deg,
-                       dz_nm=1.0, bin_keV=fine_keV)
+    total_fine, parts_fine, r = 0.0, {}, None
+    for wk, s, sl in _variants(sample, slabs, setup):
+        with m2_stopping():
+            r = R.simulate(setup.E0_keV, setup.theta_deg, _to_layers(s, sl), alpha_deg=setup.alpha_deg,
+                           dz_nm=1.0, bin_keV=fine_keV)
+        total_fine = total_fine + wk * r["counts"]
+        if by_element:
+            for el, v in r["by_element"].items():
+                parts_fine[el] = parts_fine.get(el, 0.0) + wk * v
     scale = setup.psr / (r["ions"] * r["omega_sr"])
 
     def proc(y):
@@ -329,9 +529,9 @@ def model_spectrum(sample, setup, E_keV, slabs=None, by_element=False, fine_keV=
             y = gaussian_broaden(r["E_keV"], y, setup.fwhm_keV)
         return _rebin(r["E_keV"], y, np.asarray(E_keV, float))
 
-    total = proc(r["counts"])
+    total = proc(total_fine)
     if by_element:
-        return total, {s: proc(v) for s, v in r["by_element"].items()}
+        return total, {s: proc(v) for s, v in parts_fine.items()}
     return total
 
 
@@ -475,9 +675,11 @@ def _apply(p, names, sample, setup):
        'offset'    energy-axis correction [keV]   E_true = gain * E_data + offset
        'gain'      energy-axis scale factor (default 1)
        'fwhm'      detector resolution [keV]
-       'bkg'       flat background [counts per channel] (pile-up, electronic noise in real spectra)"""
+       'bkg'       flat background [counts per channel] (pile-up, electronic noise in real spectra)
+       'rough:i'   relative roughness sigma/mean of layer i (Gamma thickness distribution)
+       'mix:i'     width s [1e15 at/cm^2] of an erfc intermixing profile between layers i and i+1"""
     sample = [(dict(c), Nt) for c, Nt in sample]
-    setup = replace(setup)
+    setup = replace(setup, rough=dict(setup.rough or {}), mix=dict(setup.mix or {}))
     shift, gain, bkg = 0.0, 1.0, 0.0
     for v, n in zip(p, names):
         parts = n.split(":")
@@ -500,6 +702,10 @@ def _apply(p, names, sample, setup):
             bkg = v
         elif n == "fwhm":
             setup.fwhm_keV = v
+        elif parts[0] == "rough":
+            setup.rough[int(parts[1])] = v
+        elif parts[0] == "mix":
+            setup.mix[int(parts[1])] = v
         else:
             raise ValueError(n)
     return sample, setup, shift, gain, bkg
@@ -520,7 +726,54 @@ def _default_bounds(name, v):
         return 0.0, 1e4
     if name == "fwhm":
         return 3.0, 80.0
+    if name.startswith("rough"):
+        return 0.0, 1.5
+    if name.startswith("mix"):
+        return 0.0, 400.0
     raise ValueError(name)
+
+
+def _mix_room(sample, setup, free, i):
+    """[(j, k, available)] for the two neighbours j of interface i: 0.95 x the areal density of j, less what an
+    intermixed interface k on the other side of j takes (half of it if k is fitted too; its fixed zone from
+    setup.mix otherwise). k is None when j has no intermixable interface on its other side."""
+    fixed_mix = {int(m): v for m, v in (setup.mix or {}).items()}
+    room = []
+    for j, k in ((i, i - 1), (i + 1, i + 1)):          # neighbour layer j, interface k on its other side
+        a = MIX_MAX_SHARE * sample[j][1]
+        if 0 <= k < len(sample) - 1:
+            if f"mix:{k}" in free:
+                a *= 0.5
+            else:
+                a -= mix_cuts(sample, {k: fixed_mix.get(k, 0.0)}).get(k, 0.0)
+        else:
+            k = None
+        room.append((j, k, max(a, 0.0)))
+    return room
+
+
+def mix_s_max(sample, setup, free, i, margin=0.8):
+    """Default upper bound of the fit parameter 'mix:i': keeps the zone inside the limits of mix_cuts with a
+    margin, so that two fitted widths on both sides of one layer cannot meet the joint limit together.
+    The bound is computed from the STARTING areal densities. If the fit then lowers a shared layer by more than
+    the margin allows, the joint limit can still act (e.g. Cr 30 -> 20 with both widths at 4.56: the model
+    uses 3.8 on each side); fit_diagnostics warns and applied_mix gives the widths actually used.
+    Returns 0 when a neighbour has no room left (see fit_spectrum, which then stops with an explanation)."""
+    return margin * min(a for _, _, a in _mix_room(sample, setup, free, i)) / MIX_ZONE
+
+
+def _no_mix_room_message(sample, setup, free, i):
+    for j, k, a in _mix_room(sample, setup, free, i):
+        if a <= 0.0:
+            comp = "".join(sample[j][0])
+            if k is not None:
+                s_k = {int(m): v for m, v in (setup.mix or {}).items()}.get(k, 0.0)
+                return (f"'mix:{i}' cannot be fitted: layer {j} ({comp}, {sample[j][1]:g}e15 at/cm2) has no room left "
+                        f"for intermixing, because the fixed intermixing 'mix:{k}' (s = {s_k:g}) already takes the "
+                        f"{MIX_MAX_SHARE:.0%} of it that the zones may use. Reduce the fixed width of 'mix:{k}', or fit "
+                        f"both sides (add 'mix:{k}' to the free parameters).")
+            return f"'mix:{i}' cannot be fitted: layer {j} ({comp}) has a zero areal density."
+    return f"'mix:{i}' cannot be fitted: no room for an intermixing zone."
 
 
 def fit_spectrum(E_keV, counts, sample, setup, free, window, offset=0.0, bounds=None, max_nfev=300):
@@ -546,9 +799,21 @@ def fit_spectrum(E_keV, counts, sample, setup, free, window, offset=0.0, bounds=
             v = 1.0
         elif n == "bkg":
             v = 1.0
+        elif n.startswith("rough"):
+            v = (setup.rough or {}).get(int(n.split(":")[1]), 0.0) or 0.15
+        elif n.startswith("mix"):
+            v = (setup.mix or {}).get(int(n.split(":")[1]), 0.0) or 10.0
         else:
             v = setup.fwhm_keV
         b = (bounds or {}).get(n, _default_bounds(n, v))
+        if n.startswith("mix") and not (bounds and n in bounds):
+            # keep s below the limits of mix_cuts (with margin, since the areal densities are fitted too):
+            # beyond them the model no longer follows s
+            s_max = mix_s_max(sample, setup, free, int(n.split(":")[1]))
+            if s_max <= 0.0:                 # would give the optimiser the bounds (0, 0)
+                raise ValueError(_no_mix_room_message(sample, setup, free, int(n.split(":")[1])))
+            b = (0.0, min(b[1], s_max))
+            v = min(v, 0.5 * s_max)
         p0.append(min(max(v, b[0] * 1.0001), b[1] * 0.9999))
         lo.append(b[0])
         hi.append(b[1])
@@ -644,7 +909,8 @@ def best_start(E_keV, counts, sample, setup, free, window, offset=0.0,
 # limits on the 1-sigma counting error above which a parameter is reported as poorly determined ('weak')
 # or not determined ('none'); relative for areal density, dose and resolution, absolute otherwise
 ESTIMABLE_LIMITS = {"Nt": ("rel", 0.2, 0.5), "x": ("abs", 0.05, 0.2), "psr": ("rel", 0.05, 0.3),
-                    "fwhm": ("rel", 0.15, 0.5), "offset": ("abs", 3.0, 20.0), "gain": ("abs", 0.002, 0.01)}
+                    "fwhm": ("rel", 0.15, 0.5), "offset": ("abs", 3.0, 20.0), "gain": ("abs", 0.002, 0.01),
+                    "rough": ("abs", 0.1, 0.5), "mix": ("rel", 0.3, 1.0)}
 
 
 def estimability(fit, min_counts=10, vif_weak=1e3, singular=1e-8):
@@ -719,6 +985,8 @@ def estimability(fit, min_counts=10, vif_weak=1e3, singular=1e-8):
             at_hi = v >= hi - tol
             if kind == "Nt" and at_lo:
                 mark(i, "none", "went to zero: no signal of this layer in the window")
+            elif kind in ("rough", "mix") and at_lo:
+                pass                                  # zero roughness / no intermixing is a valid answer
             elif (at_lo and kind != "bkg") or at_hi:
                 mark(i, "none", f"stopped at the {'lower' if at_lo else 'upper'} limit of its allowed range "
                                 f"({lo:.4g} to {hi:.4g}): the limit, not the data, sets the value")
@@ -762,6 +1030,16 @@ def fit_diagnostics(fit, max_chi2_red=5.0):
     if fit.chi2_red > max_chi2_red:
         w.append(f"reduced chi-square {fit.chi2_red:.1f}: the model misses features of the spectrum "
                  "(roughness, interdiffusion, detector tail); statistical errors are lower limits")
+    return w + mix_warnings(fit.sample, fit.setup)
+
+
+def mix_warnings(sample, setup):
+    """One warning per intermixed interface whose applied width is smaller than the input (mix_cuts limits)."""
+    w = []
+    for i, (s_in, s_used) in applied_mix(sample, {int(k): v for k, v in (setup.mix or {}).items()}).items():
+        if s_used < s_in * (1 - 1e-9):
+            w.append(f"mix:{i}: the model used s = {s_used:.3g}, not {s_in:.3g} (1e15 at/cm2): the intermixing zones "
+                     f"may take at most {MIX_MAX_SHARE:.0%} of a layer; report the applied width")
     return w
 
 
