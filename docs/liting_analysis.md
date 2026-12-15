@@ -4,7 +4,7 @@
 - [Resolution and dose](#resolution-and-dose)
 - [Case C: Ultrathin Au on glass and Si](#case-c-ultrathin-au-on-glass-and-si)
 
-Install the dependencies in `requirements-m2.txt` and run the commands below
+Install the dependencies in `requirements.txt` and run the commands below
 from the project root. Each `--output-dir` can point to a temporary directory
 to reproduce the figures and tables without overwriting repository files.
 
@@ -242,7 +242,7 @@ state the density assumption for any conversion to nm.
 
 ## Integrated Streamlit app
 
-Launch from the repository root after installing `requirements-m2.txt`.
+Launch from the repository root after installing `requirements.txt`.
 
 ```bash
 python -m streamlit run app/streamlit_app.py
