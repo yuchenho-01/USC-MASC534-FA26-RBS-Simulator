@@ -136,20 +136,12 @@ def write_table(path, rows):
 
 def plot_resolution(output, rows, spectra):
     fwhm = values(rows, "true_fwhm_keV")
-    fig, (spectrum, bias, detection) = plt.subplots(1, 3, figsize=(13, 4), layout="constrained")
+    fig, (spectrum, detection) = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
     for width in (8, 15, 40):
         spectrum.plot(E, spectra[width], label=f"{width} keV")
     spectrum.set(xlim=(1760, 1910), xlabel="Energy (keV)", ylabel="Au counts per 2 keV channel",
                  title="Au spectrum · 20 nm, 10 µC")
     spectrum.legend()
-    for field, label in (("width_bias_pct", "Width method"),
-                         ("fit_known_fwhm_bias_pct", "Fit · known FWHM"),
-                         ("fit_assumed_15keV_bias_pct", "Fit · assumes 15 keV")):
-        bias.plot(fwhm, values(rows, field), "o-", label=label)
-    bias.axhline(0, color="0.65", linewidth=1)
-    bias.set(xlabel="True FWHM (keV)", ylabel="Mean thickness bias (%)",
-             title="Thickness retrieval · 20 nm, 10 µC")
-    bias.legend()
     detection.plot(fwhm, values(rows, "lod_atoms_cm2") / 1e15, "o-")
     detection.set(xlabel="True FWHM (keV)", ylabel="Detection limit (10¹⁵ atoms/cm²)",
                   title="Au detection · 0.10 µC")
@@ -157,17 +149,9 @@ def plot_resolution(output, rows, spectra):
     plt.close(fig)
 
 
-def plot_dose(output, actual, calibration):
-    charge = values(actual, "actual_charge_uC")
+def plot_dose(output, calibration):
     error = values(calibration, "assumed_charge_error_pct")
-    fig, (precision, detection, bias) = plt.subplots(1, 3, figsize=(13, 4), layout="constrained")
-    precision.loglog(charge, values(actual, "fit_empirical_sd_pct_of_truth"), "o-", label="Across trials")
-    precision.loglog(charge, values(actual, "fit_mean_predicted_sigma_pct_of_truth"), "s--", label="Predicted 1σ")
-    precision.set(xlabel="Actual charge (µC)", ylabel="Thickness SD (% of true thickness)",
-                  title="Counting precision · 20 nm")
-    precision.legend()
-    detection.loglog(charge, values(actual, "lod_atoms_cm2") / 1e15, "o-")
-    detection.set(xlabel="Actual charge (µC)", ylabel="Detection limit (10¹⁵ atoms/cm²)", title="Au detection")
+    fig, bias = plt.subplots(figsize=(6.5, 4), layout="constrained")
     for field, label in (("inverse_dose_prediction_bias_pct", "Inverse-dose scaling"),
                          ("area_bias_pct", "Area method"), ("fit_bias_pct", "Full-spectrum fit")):
         bias.plot(error, values(calibration, field), "o-", label=label)
@@ -194,7 +178,7 @@ def main():
     write_table(output / "instrument_actual_dose.csv", actual)
     write_table(output / "instrument_dose_calibration.csv", calibration)
     plot_resolution(output / "instrument_resolution.png", resolution, spectra)
-    plot_dose(output / "instrument_dose.png", actual, calibration)
+    plot_dose(output / "instrument_dose.png", calibration)
     print(f"Wrote three tables and two figures to {output}")
 
 

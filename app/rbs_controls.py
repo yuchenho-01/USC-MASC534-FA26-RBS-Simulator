@@ -15,8 +15,12 @@ def control(widget, scope, label, default, **options):
     """Keep values even when navigation removes their widget instances."""
     saved = f"rbs.saved.{scope}.{label}"
     key = f"rbs.widget.{scope}.{label}"
-    if key not in st.session_state:
-        st.session_state[key] = st.session_state.get(saved, default)
+    choices = options.get("options")
+    value = st.session_state.get(key, st.session_state.get(saved, default))
+    if choices is not None and value not in choices:
+        st.session_state[key] = default
+    elif key not in st.session_state:
+        st.session_state[key] = value
 
     def store():
         st.session_state[saved] = st.session_state[key]

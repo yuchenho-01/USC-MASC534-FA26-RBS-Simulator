@@ -87,12 +87,12 @@ overestimated thickness by 98.4%. A fit that assumed 15 keV overestimated
 it by 68.2%. With the correct FWHM the mean fit bias was within 0.10% across
 the grid.
 
-The detection-limit resolution scan uses **0.10 µC** and the Objective 4
+The detection-limit resolution table uses **0.10 µC** and the Objective 4
 window and background. From 15 to 40 keV FWHM the limit rose from
 1.206 × 10¹⁵ to 1.249 × 10¹⁵ atoms/cm² (+3.5%). Most of the modeled dilute
 Au signal stays inside this window even at 40 keV.
 
-[Resolution figure](figures/instrument_resolution.png) ·
+[Au spectra and detection limits at 0.10 µC](figures/instrument_resolution.png) ·
 [Resolution and detection-limit table](results/instrument_resolution.csv)
 
 ### Actual dose and dose calibration bias
@@ -104,6 +104,11 @@ thickness. Mean predicted counting uncertainty fell from 1.31% to 0.13%.
 With the modeled flat background fixed, the detection limit fell from
 1.206 × 10¹⁵ to 1.206 × 10¹³ atoms/cm². The required excess counts stay
 fixed while the signal grows roughly in proportion to actual charge.
+For low Au coverage, the expected window signal is approximately
+`S ≈ c Q N`, where `Q` is actual collected charge, `N` is Au areal
+density, and `c` is fixed by the geometry, FWHM and energy window.
+With a fixed blank and a fixed target detection probability, the required
+excess counts `S_req` are constant, so `N_DL ≈ S_req / (c Q) ∝ 1/Q`.
 High-dose limits are model projections for areal coverage and can
 correspond to equivalent bulk thicknesses below one monolayer.
 
@@ -130,7 +135,7 @@ the residuals.
 python src/analyze_resolution_dose.py --output-dir /tmp/rbs-instrument-analysis
 ```
 
-[Dose figure](figures/instrument_dose.png) ·
+[Fixed-spectrum dose calibration bias](figures/instrument_dose.png) ·
 [Actual-dose and detection-limit table](results/instrument_actual_dose.csv) ·
 [Calibration table](results/instrument_dose_calibration.csv)
 
@@ -272,10 +277,48 @@ reproduce the handbook example. Fit again after resampling.
 The standalone inverse page remains available through
 `python -m streamlit run app/pages/2_Thickness_and_Composition.py`.
 The detection page assumes a pure surface film, a Si substrate, a fixed
-energy window, and a known flat background. Fit and detection windows are
+energy window, and a known background in the calculation modes. Fit and detection windows are
 page-specific. The measured inverse fitted dose is shown in the inverse
 result and is not automatically reused on the detection page. The power
-curve displays areal density in scientific notation (atoms/cm²).
+curve displays areal density in scientific notation (atoms/cm²). The
+**Calculation** shows the selected element, the bulk atomic density used
+for equivalent thickness, and the theoretical surface edge from the beam
+energy and elastic scattering kinematic factor.
+
+Choose **Background model** in the Detection Limit sidebar:
+
+- **Flat background** adds the same number of expected counts per channel to
+  the simulated Si spectrum. The default Au/Si benchmark still uses 2 counts/channel.
+- **Linear background** interpolates between the two entered counts/channel
+  at the window boundaries. Each channel centre inside the window uses its
+  interpolated value. The blank mean includes the sum of these values and the
+  Si contribution. Outside the interval, the added background is held at the
+  nearest endpoint. With 2 and 4 counts/channel at 1810 and 1880 keV, the
+  default window contains 36 channels and the added background totals 108 counts.
+- **Overlapping element (Pt)** uses a Pt film on Si as the blank. The sample
+  adds Au above Pt. This mode appears only when Au is selected and the Pt
+  layer starts at 5 nm. Selecting another target restores Flat background
+  if Pt overlap was active. The model includes Pt and Si scattering and
+  the change in their spectra caused by the Au film.
+
+Selecting a different target resets the default window around its
+theoretical surface edge, aligned to the 2 keV output grid. The default
+Au setup (2000 keV, 170°) retains 1810–1880 keV. Manual window edits persist
+while the target element stays selected.
+
+On first load and whenever a sidebar input changes, **Calculation** uses
+the smallest integer threshold that satisfies the false-positive cap and
+automatically recalculates the detection limit, equivalent thickness,
+probability curve, and its downloadable CSV.
+
+Editing **Detection threshold** in the results area immediately updates
+the actual false-positive rate and **Satisfied** or **Unsatisfied**.
+The comparison uses the unrounded probability. Click **Update** beside
+the detection limit to apply the edited threshold to the results and
+CSV. **Update** is available only when the threshold satisfies the cap.
+**Reset to automatic threshold** restores the threshold in the input
+box. Click **Update** to apply that reset to the results. For the default Au/Si example, 86 counts gives 5.89%
+(**Unsatisfied**) and 87 counts gives 4.70% (**Satisfied**).
 
 Forward simulation has **Simulation** and **Physical model** tabs. The
 model notes cover charge, solid angle and film units, elastic scattering
@@ -284,6 +327,21 @@ and Gaussian detector resolution. Detection limit has **Calculation**
 and **Physical model** tabs. Its model notes explain the window sum,
 Poisson threshold, target detection probability, coverage search,
 bulk-equivalent thickness and assumptions about the blank and background.
+On this tab, the saved resolution plots appear on the right: the 20 nm
+Au spectrum at 10 µC above the detection-limit curve at 0.10 µC.
+The plots use the recorded settings independently of the live controls.
+Below the model, **Worked example: measured bare Si reference** shows
+Kalas et al. (2020), Figure 13(a), cropped to the RBS panel from the
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) original. The
+published conditions are 1.6 MeV He⁺, a 165° scattering angle, and 20 keV
+detector resolution. The horizontal axis is detector channel number,
+the vertical axis is yield in counts, and plus signs mark the measured
+bare Si reference. Other markers are measurements on SiGe films and red
+lines are simulations. A window covering the Si plateau accumulates more
+blank counts than the region near the Ge signal. The figure illustrates
+window selection. Independent per-channel blank counts and matched
+acquisition conditions are needed for a quantitative detection limit.
+[Source article](https://doi.org/10.1038/s41598-020-74881-5)
 
 ### Confirm before the team demo
 

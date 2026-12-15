@@ -640,6 +640,9 @@ def collect_stack(edited):
         if unknown:
             raise ValueError(f"row {i + 1}: {', '.join(unknown)} is not in the simulator's element list "
                              "(rbs_sim.ELEMENTS: atomic number, mass, mean excitation energy)")
+        unavailable = [el for el in comp if el not in R.STOPPING_TABLES and R.ELEMENTS[el][2] is None]
+        if unavailable:
+            raise ValueError(f"row {i + 1}: no stopping table for {', '.join(unavailable)} in stack fitting")
         missing += [el for el in comp if el not in R.STOPPING_TABLES and el not in missing]
         try:
             Nt0 = float(r_["Nt start (1e15 at/cm2)"])

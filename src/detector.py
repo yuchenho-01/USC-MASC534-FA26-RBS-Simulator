@@ -1,4 +1,4 @@
-"""Energy resolution, flat background and counting statistics for RBS."""
+"""Energy resolution, background and counting statistics for RBS."""
 
 import numpy as np
 from scipy.signal import convolve
@@ -28,13 +28,16 @@ def gaussian_broaden(E_keV, counts, fwhm_keV):
 
 
 def add_background(expected, counts_per_channel=0.0):
-    """Add a constant mean background to the expected counts in each channel."""
+    """Add a scalar or a matching array of expected background counts."""
     expected = np.asarray(expected, dtype=float)
-    if not np.isfinite(counts_per_channel) or counts_per_channel < 0:
+    background = np.asarray(counts_per_channel, dtype=float)
+    if background.ndim and background.shape != expected.shape:
+        raise ValueError("Background must be scalar or match the expected counts")
+    if not np.all(np.isfinite(background)) or np.any(background < 0):
         raise ValueError("Background must be finite and nonnegative")
     if not np.all(np.isfinite(expected)) or np.any(expected < 0):
         raise ValueError("Expected counts must be finite and nonnegative")
-    return expected + counts_per_channel
+    return expected + background
 
 
 def poisson_sample(expected, seed=None):

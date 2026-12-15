@@ -1,7 +1,8 @@
 """Fixed-window Poisson detection with known background for an RBS surface film."""
 
 from dataclasses import dataclass, replace
-from functools import cached_property
+from functools import cache, cached_property
+from pathlib import Path
 
 import numpy as np
 from scipy.optimize import brentq
@@ -11,12 +12,26 @@ from scipy.stats import poisson
 from detector import add_background
 from rbs_inverse import model_spectrum, thickness_nm
 
+IAEA_FILMS = {
+    "Cr": "Mts2026", "Ni": "Trz2018", "Ta": "Mor2020", "V": "Mor2018", "Zn": "Lt2004",
+    "Zr": "Li1973b", "Nb": "Mor2020", "Pd": "Mor2020", "Ru": "Mee2024",
+}
+
+
+@cache
+def iaea_stopping_table(element):
+    """Experimental ⁴He table in the simulator's internal units."""
+    path = Path(__file__).with_name("data") / f"{element}_IAEA.txt"
+    energy, stopping = np.loadtxt(path, unpack=True)
+    return energy * 1e3, stopping * 1e-15
+
 
 @dataclass(frozen=True)
 class PoissonDecision:
     background_counts: float
     alpha: float = 0.05
     beta: float = 0.05
+    manual_threshold: int | None = None
 
     def __post_init__(self):
         if not np.isfinite(self.background_counts) or self.background_counts < 0:
@@ -24,9 +39,16 @@ class PoissonDecision:
         if not (0 < self.alpha < 1 and 0 < self.beta < 1 and self.alpha + self.beta < 1):
             raise ValueError("Require 0 < alpha, beta < 1 and alpha + beta < 1")
 
+        if self.manual_threshold is not None and (
+            not isinstance(self.manual_threshold, (int, np.integer)) or self.manual_threshold < 1
+        ):
+            raise ValueError("Threshold must be a positive integer")
+
     @cached_property
     def threshold_counts(self):
-        """Smallest integer k with P(N >= k | background) <= alpha."""
+        """Manual threshold, or the smallest integer meeting the false-positive cap."""
+        if self.manual_threshold is not None:
+            return self.manual_threshold
         boundary = poisson.isf(self.alpha, self.background_counts)
         # SciPy uses a floating-point discrete quantile. Check both adjacent tails.
         if not np.isfinite(boundary):
@@ -60,7 +82,7 @@ class FilmDetection:
     """
 
     def __init__(self, element, substrate, setup, energy_keV, window_keV,
-                 background_per_channel=0.0, alpha=0.05, beta=0.05):
+                 background_per_channel=0.0, alpha=0.05, beta=0.05, manual_threshold=None):
         self.element = element
         self.substrate = [(dict(comp), nt) for comp, nt in substrate]
         self.setup = replace(setup)
@@ -79,12 +101,28 @@ class FilmDetection:
             raise ValueError("Dose times solid angle must be finite and positive")
         if any(element in composition for composition, _ in self.substrate):
             raise ValueError("The background stack must contain no target element")
+        self.stopping_tables = None
+        if element in IAEA_FILMS:
+            table = iaea_stopping_table(element)
+            lower, upper = table[0][[0, -1]] / 1e3
+            # The Gaussian kernel spans at most 5 sigma plus one fine bin (0.5 keV).
+            # A contributing ion has at least this much energy anywhere along its path
+            # through the film, including the exit path from scattering in the substrate.
+            margin = 5 * setup.fwhm_keV / 2.354820045 + 0.5 + spacing[0] / 2
+            minimum_window = lower + margin
+            if not lower <= setup.E0_keV <= upper or self.energy[self.window][0] < minimum_window:
+                raise ValueError(
+                    f"{element} measured stopping covers {lower:g}–{upper:g} keV. "
+                    f"Use a beam energy in that range and a first window channel "
+                    f"at or above {minimum_window:.1f} keV at this resolution."
+                )
+            self.stopping_tables = {element: table}
         self.background_per_channel = background_per_channel
         self.blank_spectrum = self.expected_spectrum(0)
-        self.decision = PoissonDecision(float(self.blank_spectrum[self.window].sum()), alpha, beta)
+        self.decision = PoissonDecision(float(self.blank_spectrum[self.window].sum()), alpha, beta, manual_threshold)
 
     def expected_spectrum(self, areal_density):
-        """Expected spectrum including the detector and flat background."""
+        """Expected spectrum including the detector and per-channel background."""
         if not np.isfinite(areal_density) or areal_density < 0:
             raise ValueError("Areal density must be finite and nonnegative")
         # model_spectrum floors nonzero layers at 1e-6 in its layer units.
@@ -96,7 +134,10 @@ class FilmDetection:
         stack = self.substrate
         if areal_density > 0:
             stack = [({self.element: 1.0}, areal_density / 1e15), *stack]
-        counts = model_spectrum(stack, self.setup, self.energy) if stack else np.zeros_like(self.energy)
+        if stack:
+            counts = model_spectrum(stack, self.setup, self.energy, stopping_tables=self.stopping_tables)
+        else:
+            counts = np.zeros_like(self.energy)
         return add_background(counts, self.background_per_channel)
 
     def window_mean(self, areal_density):
