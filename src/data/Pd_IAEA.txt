@@ -1,0 +1,18 @@
+# IAEA Stopping Power Database 2026-09 | 4He in solid Pd | Mor2020 | DOI 10.1103/physreva.102.022808
+# He kinetic energy [keV]   Electronic stopping [eV per 1e15 atoms/cm^2]
+86  53.8
+132  67.4
+175  75.9
+221  81.5
+271  88.6
+370  92.4
+409  95.3
+457  102.4
+624  108.7
+748  109.8
+890  110
+1147  109.3
+1753  99.6
+1769  94.8
+2627  82
+4392  59.7

@@ -506,7 +506,8 @@ def _variants(sample, slabs, setup):
     return [(wk, *(intermix(s, slabs, mix, setup.mix_sublayers) if mix else (s, slabs))) for wk, s in base]
 
 
-def model_spectrum(sample, setup, E_keV, slabs=None, by_element=False, fine_keV=0.5, broaden=True):
+def model_spectrum(sample, setup, E_keV, slabs=None, by_element=False, fine_keV=0.5, broaden=True, *,
+                   stopping_tables=None):
     """Expected counts in channels centred at E_keV (keV, uniform spacing), with detector resolution.
     by_element=True also returns {element: counts}. A rough layer (setup.rough) is the weighted sum of
     smooth-layer spectra over its thickness distribution; intermixed interfaces (setup.mix) are graded
@@ -516,7 +517,7 @@ def model_spectrum(sample, setup, E_keV, slabs=None, by_element=False, fine_keV=
     for wk, s, sl in _variants(sample, slabs, setup):
         with m2_stopping():
             r = R.simulate(setup.E0_keV, setup.theta_deg, _to_layers(s, sl), alpha_deg=setup.alpha_deg,
-                           dz_nm=1.0, bin_keV=fine_keV)
+                           dz_nm=1.0, bin_keV=fine_keV, stopping_tables=stopping_tables)
         total_fine = total_fine + wk * r["counts"]
         if by_element:
             for el, v in r["by_element"].items():

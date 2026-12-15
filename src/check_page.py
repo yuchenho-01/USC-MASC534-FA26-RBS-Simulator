@@ -163,10 +163,20 @@ note = " ".join(i.value for i in at.info if "looks like the substrate" in i.valu
 edge_notes = " ".join(str(n) for n in at.dataframe[0].value["note"])
 check("blind_D, tab 1: substrate edge explained (reads as Al; Si needs the energy loss of the film above)",
       "looks like the substrate" in note and "(Si)" in note and "substrate under the layers above" in edge_notes, note[:160])
-widget(at.selectbox, "Starting layer stack").set_value("two-metal film on Si: Au–Ag (alloy)").run()
+# Edit the film row explicitly. Automatic edge matching may suggest a different heavy element.
+stack_editor_key = at.data_editor[0].key
+at.session_state[stack_editor_key] = {
+    "edited_rows": {0: {"composition": "Au0.5Ag0.5", "fit fraction of": "Au"}},
+    "added_rows": [],
+    "deleted_rows": [],
+}
 widget(at.checkbox, "Propagate stopping/dose errors by refitting").uncheck().run()
 fit(at)
 no_exception(at, "blind_D fit")
+result = at.session_state["m2_result"] if "m2_result" in at.session_state else None
+sample = result["res"]["sample"] if result else []
+check("blind_D fit used an Au–Ag film on Si",
+      len(sample) == 2 and set(sample[0][0]) == {"Au", "Ag"} and sample[1][0] == {"Si": 1.0})
 note = " ".join(i.value for i in at.info if "looks like the substrate" in i.value)
 m_ = re.search(r"([+-]\d+\.\d) keV from the measured edge", note)
 check("blind_D after the fit: the fitted film puts the Si substrate edge within 3 keV of the measured edge",

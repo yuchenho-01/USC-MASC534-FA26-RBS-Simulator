@@ -21,16 +21,21 @@ QE = 1.602176634e-19  # elementary charge [C]
 M_HE, Z_HE = 4.002602, 2
 E_MIN = 2.0e5         # below this energy (eV) the Bethe model is not trusted
 
-# symbol: (Z, atomic mass [u], mean excitation energy I [eV])  -- verify against ICRU 37 / NIST
+# symbol: (Z, atomic mass [u], mean excitation energy I [eV]); None requires a table.
 ELEMENTS = {
     "C": (6, 12.011, 81.0), "O": (8, 15.999, 95.0), "Al": (13, 26.982, 166.0),
     "Si": (14, 28.086, 173.0), "Ti": (22, 47.867, 233.0), "Ni": (28, 58.693, 311.0),
     "Cu": (29, 63.546, 322.0), "Ge": (32, 72.630, 350.0), "Ag": (47, 107.868, 470.0),
     "Ta": (73, 180.948, 718.0), "W": (74, 183.84, 727.0), "Au": (79, 196.967, 790.0),
+    "V": (23, 50.9415, None), "Zn": (30, 65.38, None), "Zr": (40, 91.222, None),
+    "Nb": (41, 92.90637, None), "Mo": (42, 95.95, None), "Ru": (44, 101.07, None),
+    "Pd": (46, 106.42, None), "Sn": (50, 118.71, None), "Pb": (82, 207.2, None),
 }
 # atomic density of the elemental solids [atoms/cm^3]
 ATOM_DENSITY = {"Al": 6.02e22, "Si": 4.99e22, "Ti": 5.67e22, "Ni": 9.14e22, "Cu": 8.49e22,
-                "Ge": 4.41e22, "Ag": 5.86e22, "Ta": 5.55e22, "W": 6.30e22, "Au": 5.90e22}
+                "Ge": 4.41e22, "Ag": 5.86e22, "Ta": 5.55e22, "W": 6.30e22, "Au": 5.90e22,
+                "V": 7.093e22, "Zn": 6.571e22, "Zr": 4.304e22, "Nb": 5.555e22,
+                "Mo": 6.402e22, "Ru": 7.210e22, "Pd": 6.791e22, "Sn": 3.697e22, "Pb": 3.296e22}
 
 
 @dataclass
@@ -115,30 +120,34 @@ def load_astar_folder(folder="data"):
     return loaded
 
 
-def stopping_cross_section(E_eV, symbol):
+def stopping_cross_section(E_eV, symbol, stopping_tables=None):
     """Electronic stopping cross section of He in one element [eV cm^2 / atom].
     Uses the loaded table if available (log-log interpolation); otherwise a simple Bethe
     formula WITHOUT shell corrections (reasonable for light elements near 1-3 MeV,
     unreliable for heavy elements -- replace with SRIM/ASTAR data)."""
-    if symbol in STOPPING_TABLES:
-        Et, et = STOPPING_TABLES[symbol]
+    table = (stopping_tables or {}).get(symbol, STOPPING_TABLES.get(symbol))
+    if table is not None:
+        Et, et = table
         return np.exp(np.interp(np.log(E_eV), np.log(Et), np.log(et)))
     Z2, _, I = ELEMENTS[symbol]
+    if I is None:
+        raise ValueError(f"No stopping table or mean excitation energy is available for {symbol}")
     mv2 = 2.0 * E_eV * MEC2 / (M_HE * AMU)                      # m_e v^2 [eV]
     L = np.maximum(np.log(2.0 * mv2 / I), 0.1)
     return 4.0 * np.pi * E2**2 * Z_HE**2 * Z2 / mv2 * L * 1e-14
 
 
-def _eps_mix(E, comp):
+def _eps_mix(E, comp, stopping_tables):
     """Bragg additivity: weighted sum over atom fractions."""
-    return sum(f * stopping_cross_section(E, s) for s, f in comp.items())
+    return sum(f * stopping_cross_section(E, s, stopping_tables) for s, f in comp.items())
 
 
 # ---------------- simulator ----------------
 def simulate(E0_keV=2000.0, theta_deg=170.0, layers=None, Q_uC=10.0, solid_angle_msr=5.0,
-             alpha_deg=0.0, dz_nm=1.0, bin_keV=1.0, screening=None):
+             alpha_deg=0.0, dz_nm=1.0, bin_keV=1.0, screening=None, *, stopping_tables=None):
     """Return dict with detected-energy axis [keV], counts per channel and diagnostics.
     screening: None (pure Rutherford, default) or "lecuyer".
+    stopping_tables: optional per-call tables in the same units as STOPPING_TABLES.
     Geometry (IBM): alpha = incidence angle from surface normal, beta = 180 - theta - alpha = exit angle."""
     ions = Q_uC * 1e-6 / (Z_HE * QE)
     omega = solid_angle_msr * 1e-3
@@ -153,8 +162,8 @@ def simulate(E0_keV=2000.0, theta_deg=170.0, layers=None, Q_uC=10.0, solid_angle
 
     def loss(E, s, cosf):                                       # energy lost crossing slab s (midpoint rule)
         dz, N, comp = slabs[s]
-        d = _eps_mix(E, comp) * N * dz / cosf
-        return _eps_mix(np.maximum(E - 0.5 * d, E_MIN), comp) * N * dz / cosf
+        d = _eps_mix(E, comp, stopping_tables) * N * dz / cosf
+        return _eps_mix(np.maximum(E - 0.5 * d, E_MIN), comp, stopping_tables) * N * dz / cosf
 
     # incoming: energy of the ion at every slab boundary
     Eb = np.empty(n + 1)
