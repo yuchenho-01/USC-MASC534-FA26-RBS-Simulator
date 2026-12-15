@@ -1,6 +1,12 @@
 # Rutherford backscattering simulator, inverse analysis, and detection limits
 
-**USC MASC 534 · Fall 2026 · Team project · Members 1, 2, and 3**
+**USC MASC 534 · Fall 2026 · Team project**
+
+| Member | GitHub | Contribution |
+|---|---|---|
+| Yu-Chen Ho | [`yuchenho-01`](https://github.com/yuchenho-01) | Forward RBS simulation, physical artifacts, and Case B |
+| Yukai Jin | [`SHirakawa7865`](https://github.com/SHirakawa7865) | Inverse thickness and composition analysis, measured-spectrum validation, and Case A |
+| Liting Yin | [`LitingYin0305`](https://github.com/LitingYin0305) | Streamlit integration, detector response and detection-limit analysis, and Case C |
 
 ## 1. Abstract
 
@@ -82,8 +88,8 @@ In Eq. (7), the target-free spectrum includes scattering from the blank stack. T
 Following Currie’s distinction between a decision threshold and a detection limit,<sup>5</sup> the automatic threshold $k_{\mathrm{auto}}$ is the smallest positive integer satisfying the false-positive cap $\alpha$. A measurement is called detected when $X\geq k$, where $k$ is the automatic or the applied manual threshold.
 
 $$
-k_{\mathrm{auto}}=\min\{k\geq 1:\Pr[X\geq k\mid X\sim\operatorname{Poisson}(B)]\leq\alpha\},\qquad
-P_{\mathrm{det}}(N)=\Pr[X\geq k\mid X\sim\operatorname{Poisson}(\lambda(N))].
+k_{\mathrm{auto}}=\min\{k\geq 1:\Pr[X\geq k\mid X\sim\mathrm{Poisson}(B)]\leq\alpha\},\qquad
+P_{\mathrm{det}}(N)=\Pr[X\geq k\mid X\sim\mathrm{Poisson}(\lambda(N))].
 \tag{8}
 $$
 
@@ -135,7 +141,7 @@ For a 50 nm Au film on Si at 2 MeV and 170°, the calculated surface edge is 184
 - **Electronic screening.** For 20 nm Au/Si at 170°, screened-to-Rutherford Au yield ratios are 0.9830 at 2 MeV, 0.9658 at 1 MeV, and 0.9313 at 0.5 MeV. Ignoring screening thus inflates the estimated Au coverage by approximately 1.7%, 3.5%, and 7.4%, respectively. At fixed beam and geometry, the correction changes the yield while the surface energy still follows Eq. (1).
 - **Benchmarks and scope.** Published intercomparisons provide context for the stopping, screening, and scattering approximations.<sup>10</sup> The team’s numerical checks compare the forward calculation with analytical limits. In published Au/Si comparisons, plural scattering produces a low-energy background, particularly at 0.5 MeV and grazing exit angles.<sup>11</sup>
 
-### 4.2 Inverse validation and Case A
+### 4.2 Inverse validation
 
 **Synthetic spectra and blind retrieval.** Figure 2 connects counting precision and resolution to the thickness estimate for 20 nm Au/Si, and stopping-power errors to the estimate for 50 nm Au/Si. Across the five blind spectra, all 17 valid estimates were within twice their reported uncertainty of the hidden truth. The width method rejected one unresolved signal. Pt, Au, and Ir can be difficult to distinguish by edge energy alone in this geometry. These outcomes illustrate why convergence and identifiability are reported separately.
 
@@ -149,37 +155,23 @@ For separated signals in 25 nm Au–Ag films, the area ratio and full-spectrum f
 
 **Measured spectra and composition.** The team fitted 46 standard vacuum RBS spectra from the HZDR Fe/Au/Cr/SiO₂/Si dataset and compared the results with the authors’ SIMNRA fits to the same counts.<sup>12,13</sup> Signed mean differences ± sample standard deviations were +4.1 ± 2.3% for Au, −3.5 ± 2.9% for total Fe, and −4.8 ± 4.1% for metallic Fe. A substrate-fitted dose about 3% below the authors’ settings explains part of the normalization difference. In the buried thermal oxide, the inverse O/Si ratio is 2.019 ± 0.035 with the solid-phase estimate and 1.802 ± 0.030 with the gas table. The median fit statistics are nearly equal, so the known stoichiometry provides the discriminating evidence. [Measured-spectrum results](docs/results/real_data_results.csv) and [artifact sensitivity results](docs/results/artifacts_matrix.csv) give the individual comparisons.
 
-**Artifact checks.** In the synthetic inverse stress tests, a +4% stopping-power perturbation biases fitted Au on Si by +3.8%, with little warning in the residuals when dose is fitted from the substrate. For the same Au/Si test suite, roughness of relative width 0.3 produces a +5.3% bias and increased residuals. An imposed resolution of 18.4 keV analyzed at 16 keV produces +2.9% bias. These are retrieval tests under specified synthetic perturbations. Section 4.5 separately tests errors in the analysis dose using a fixed spectrum.
+**Artifact checks.** In the synthetic inverse stress tests, a +4% stopping-power perturbation biases fitted Au on Si by +3.8%, with little warning in the residuals when dose is fitted from the substrate. For the same Au/Si test suite, roughness of relative width 0.3 produces a +5.3% bias and increased residuals. An imposed resolution of 18.4 keV analyzed at 16 keV produces +2.9% bias. These are retrieval tests under specified synthetic perturbations. Section 4.4 separately tests errors in the analysis dose using a fixed spectrum.
 
-**Case A.** From the exposed surface the modeled stack has an optional Fe oxide cap, electrodeposited Fe, buried Au and Cr, SiO₂, and Si. The assumed cap is Fe₀.₄O₀.₆ with nominal areal density 40 × 10¹⁵ atoms/cm². At each cap multiplier, total Fe is the fitted metallic Fe plus 0.40 times the fixed cap areal density. Varying the cap by ±25% changes the inferred metallic Fe by 6–22%. Total Fe changes by at most 1.1% in seven of eight cases and by 2.5% in the remaining case. Figure 3 shows the cap comparisons. A broad Au tail can also be accommodated by roughness in this fit, while an estimate of energy straggling gives comparable broadening. A second measurement is needed to distinguish those contributions. In the reported robustness analysis, relative and absolute total-Fe differences of about 7.7% and 12.6%, respectively, meet the adopted three-uncertainty criterion for these standard spectra. The original paper used angle-resolved x-ray photoelectron spectroscopy (ARXPS) to constrain the oxide/metal partition.<sup>13</sup>
-
-![Fe cap sensitivity and residuals for the Case A HZDR spectra](docs/figures/fig_m2_caseA_cap_residuals.png)
-
-**FIG. 3.** Case A influence of a fixed Fe₀.₄O₀.₆ cap on the Fe estimate from the HZDR dataset (Ref. 12, CC BY 4.0). Left, the 11_links spectrum under cap multipliers 0.75, 1.00, and 1.25 with normalized residuals. Right, relative deviance and changes in metallic Fe for eight capped spectra. Fits and residuals are project calculations.
-
-### 4.3 Case B and the La–Sr valley
-
-Chambers *et al.* studied LaAlO₃/SrTiO₃ with RBS and complementary measurements.<sup>14</sup> The project simulated a 25-unit-cell film at 2 MeV, 60° incidence, 150° scattering, and 15 keV FWHM. The roughness scenario averages flat-film spectra over a Gaussian thickness spread. The diffusion scenario transfers a prescribed La fraction into an exponential substrate profile. In the modeled 1696–1760 keV valley the abrupt film gives 1 count. For thickness standard deviations of 1, 2, 3, 5, and 10 unit cells, roughness gives 1, 1, 2, 4, and 35 counts. The diffusion settings of 5% at 10 nm, 10% at 20 nm, and 20% at 20 nm give 509, 2101, and 4192 counts, respectively. Figure 4 compares the shapes and valley yields. This result applies to the tested scenarios, with interpolated La and Sr stopping and independent flat-film patches. A polyline roughness study establishes why repeated crossings at grazing angles can change the shape beyond this approximation.<sup>15</sup>
-
-![La–Sr valley counts and spectra for roughness and diffusion scenarios](docs/artifact_caseB.png)
-
-**FIG. 4.** Case B simulations of a LaAlO₃/SrTiO₃ interface for 2 MeV He, 60° incidence, 150° scattering, and 15 keV FWHM. Panels compare roughness-only and diffusion spectra and counts integrated over the shaded 1696–1760 keV La–Sr valley. These are project simulations using the experimental geometry of Ref. 14.
-
-### 4.4 Worked example for Au on Si
+### 4.3 Worked example for Au on Si
 
 **Analytical checks.** For an isolated 1,000-count peak at the center of a 2 keV grid, 15 keV FWHM gives $\sigma_{\mathrm{bin}}=3.185$ and $r=16$. Equation (4) gives $w_0=0.12526$ and $w_{\pm1}=0.11923$ per adjacent channel. Adding 2 counts per channel gives means of 127.26 at the center and 121.23 at either neighbor. A separate fine-grid code check recovers 15.0005 keV FWHM and 1,000 integrated counts. For a Poisson blank of mean 1 count, the upper tails for thresholds 3 and 4 are 0.08030 and 0.01899, yielding $k_{\mathrm{auto}}=4$ at $\alpha=0.05$.
 
 **From the Au spectrum to the limit.** Use 2.000 MeV He⁺, 170° scattering, normal incidence, 5 msr, 0.10 µC, 15 keV FWHM, and a window of 1810–1880 keV. Set $\alpha=\beta=0.05$. At a trial coverage of 1.000 × 10¹⁵ atoms/cm², the calculated Au contribution spans about 1844.76–1844.98 keV, within one 0.5 keV fine channel before broadening. The modeled Au signal contributes 25.609 counts to the window after broadening and rebinning. The 36 output channels contribute 72 background counts for the flat setting, with negligible Si yield in this window. Equation (7) then gives 97.609 counts and Eq. (8) gives 87.07% detection probability at this trial coverage.
 
-The automatic threshold is 87 counts, with 4.70% actual false-positive probability. The total mean needed for 95% detection is 102.889 counts. The solver brackets this mean between 1.000 and 1.334 × 10¹⁵ atoms/cm² and refines the limit to 1.2062 × 10¹⁵ atoms/cm² (Fig. 5). At an Au bulk atomic density of 5.90 × 10²² atoms/cm³, Eq. (6) gives 0.2044 nm. In 100,000 synthetic repetitions at the limit, 94.978% of the trials were detected.
+The automatic threshold is 87 counts, with 4.70% actual false-positive probability. The total mean needed for 95% detection is 102.889 counts. The solver brackets this mean between 1.000 and 1.334 × 10¹⁵ atoms/cm² and refines the limit to 1.2062 × 10¹⁵ atoms/cm² (Fig. 3). At an Au bulk atomic density of 5.90 × 10²² atoms/cm³, Eq. (6) gives 0.2044 nm. In 100,000 synthetic repetitions at the limit, 94.978% of the trials were detected.
 
-![Modeled Au detection probability and the 95% crossing](docs/figures/objective4_power.png)
+<img src="docs/figures/objective4_power.png" alt="Modeled Au detection probability and the 95% crossing" width="550">
 
-**FIG. 5.** Calculated Au detection probability for the 1810–1880 keV window on simulated Si at 2.000 MeV He⁺, 170° scattering, normal incidence, 5 msr, 0.10 µC, and 15 keV FWHM. The blank contains 2 additive counts per channel. The dashed horizontal line marks 95% detection probability and the vertical guide marks the corresponding areal density.
+**FIG. 3.** Calculated Au detection probability for the 1810–1880 keV window on simulated Si at 2.000 MeV He⁺, 170° scattering, normal incidence, 5 msr, 0.10 µC, and 15 keV FWHM. The blank contains 2 additive counts per channel. The dashed horizontal line marks 95% detection probability and the vertical guide marks the corresponding areal density.
 
 Table I shows how changing the threshold or blank alters the limit at the same beam, window, and error settings.
 
-**TABLE I.** Streamlit Au detection limits at 0.10 µC for the settings of Fig. 5, varying the decision threshold and blank. The Pt row uses Pt/Si as the blank and Au/Pt/Si as the sample. Equivalent thickness uses the bulk Au density.
+**TABLE I.** Streamlit Au detection limits at 0.10 µC for the settings of Fig. 3, varying the decision threshold and blank. The Pt row uses Pt/Si as the blank and Au/Pt/Si as the sample. Equivalent thickness uses the bulk Au density.
 
 | Background and rule | Blank mean (counts) | Actual false positives (%) | Limit (10¹⁵ atoms/cm²) | Equivalent thickness (nm) |
 |---|---:|---:|---:|---:|
@@ -188,23 +180,39 @@ Table I shows how changing the threshold or blank alters the limit at the same b
 | Linear, 2 to 4 counts/channel, automatic | 108.000 | 4.88 | 1.4453 | 0.2450 |
 | 5 nm Pt overlap, automatic threshold 876 | 827.760 | 4.95 | 3.7922 | 0.6427 |
 
-### 4.5 Instrument settings and dose calibration
+### 4.4 Instrument settings and dose calibration
 
-Figure 6 connects simulated peak shape with fixed-window detection. For a 20 nm Au film at 10 µC, increasing FWHM from 8 to 40 keV lowers the peak from approximately 23,073 to 12,968 counts per 2 keV channel while the integral remains near 304,204 counts. In the dilute-film calculation at 0.10 µC, 15–40 keV FWHM increases the limit from 1.206 to 1.249 × 10¹⁵ atoms/cm². The [full resolution scan](docs/results/instrument_resolution.csv) retains the thickness retrieval statistics from the Member 2 grid alongside the added detection limits.
+Figure 4 connects simulated peak shape with fixed-window detection. For a 20 nm Au film at 10 µC, increasing FWHM from 8 to 40 keV lowers the peak from approximately 23,073 to 12,968 counts per 2 keV channel while the integral remains near 304,204 counts. In the dilute-film calculation at 0.10 µC, 15–40 keV FWHM increases the limit from 1.206 to 1.249 × 10¹⁵ atoms/cm². The [full resolution scan](docs/results/instrument_resolution.csv) retains the thickness retrieval statistics from the Member 2 grid alongside the added detection limits.
 
 ![Au peak shapes and fixed-window limits across detector resolutions](docs/figures/instrument_resolution.png)
 
-**FIG. 6.** Simulated resolution dependence of Au on Si. Left, the Au contribution of a 20 nm film at 10 µC for 8, 15, and 40 keV FWHM. Right, the areal density required for 95% detection at 0.10 µC in the 1810–1880 keV window, with 2 background counts per channel and a 5% false-positive cap.
+**FIG. 4.** Simulated resolution dependence of Au on Si. Left, the Au contribution of a 20 nm film at 10 µC for 8, 15, and 40 keV FWHM. Right, the areal density required for 95% detection at 0.10 µC in the 1810–1880 keV window, with 2 background counts per channel and a 5% false-positive cap.
 
 In the [actual-dose scan](docs/results/instrument_actual_dose.csv), raising the collected charge from 0.10 to 10 µC decreases the simulated limit from 1.206 × 10¹⁵ to 1.206 × 10¹³ atoms/cm² at 15 keV FWHM. In the dilute regime the modeled film signal scales approximately with areal density times actual dose. With a fixed blank, the required excess counts stay fixed, giving the approximate inverse-dose dependence.
 
-Figure 7 uses a single deterministic 20 nm spectrum generated at 10 µC with 15 keV FWHM. Using 9 µC in analysis predicts +11.11% thickness bias from inverse-dose scaling. The area method gives +11.03% and the fit that varies only Au areal density gives +2.39%, with reduced χ² = 29.3. The Si substrate and energy calibration are fixed in that fit. The fit residuals retain the spectrum-wide normalization error. The [calibration table](docs/results/instrument_dose_calibration.csv) gives results for all five assumed charges.
+Figure 5 uses a single deterministic 20 nm spectrum generated at 10 µC with 15 keV FWHM. Using 9 µC in analysis predicts +11.11% thickness bias from inverse-dose scaling. The area method gives +11.03% and the fit that varies only Au areal density gives +2.39%, with reduced χ² = 29.3. The Si substrate and energy calibration are fixed in that fit. The fit residuals retain the spectrum-wide normalization error. The [calibration table](docs/results/instrument_dose_calibration.csv) gives results for all five assumed charges.
 
-![Thickness bias versus assumed charge on a fixed synthetic spectrum](docs/figures/instrument_dose.png)
+<img src="docs/figures/instrument_dose.png" alt="Thickness bias versus assumed charge on a fixed synthetic spectrum" width="550">
 
-**FIG. 7.** Effect of assumed charge on thickness recovered from the same expected spectrum of 20 nm Au/Si generated at 10 µC and 15 keV FWHM. The curves compare inverse-dose scaling, integration of the Au signal over 1200–2050 keV, and a fit over 900–2050 keV that varies only Au areal density.
+**FIG. 5.** Effect of assumed charge on thickness recovered from the same expected spectrum of 20 nm Au/Si generated at 10 µC and 15 keV FWHM. The curves compare inverse-dose scaling, integration of the Au signal over 1200–2050 keV, and a fit over 900–2050 keV that varies only Au areal density.
 
-### 4.6 Case C and the published 5 s Au spectra
+### 4.5 Case A and the Fe oxide cap
+
+From the exposed surface the modeled stack has an optional Fe oxide cap, electrodeposited Fe, buried Au and Cr, SiO₂, and Si. The assumed cap is Fe₀.₄O₀.₆ with nominal areal density 40 × 10¹⁵ atoms/cm². At each cap multiplier, total Fe is the fitted metallic Fe plus 0.40 times the fixed cap areal density. Varying the cap by ±25% changes the inferred metallic Fe by 6–22%. Total Fe changes by at most 1.1% in seven of eight cases and by 2.5% in the remaining case. Figure 6 shows the cap comparisons. A broad Au tail can also be accommodated by roughness in this fit, while an estimate of energy straggling gives comparable broadening. A second measurement is needed to distinguish those contributions. In the reported robustness analysis, relative and absolute total-Fe differences of about 7.7% and 12.6%, respectively, meet the adopted three-uncertainty criterion for these standard spectra. The original paper used angle-resolved x-ray photoelectron spectroscopy (ARXPS) to constrain the oxide/metal partition.<sup>13</sup>
+
+![Fe cap sensitivity and residuals for the Case A HZDR spectra](docs/figures/fig_m2_caseA_cap_residuals.png)
+
+**FIG. 6.** Case A influence of a fixed Fe₀.₄O₀.₆ cap on the Fe estimate from the HZDR dataset (Ref. 12, CC BY 4.0). Left, the 11_links spectrum under cap multipliers 0.75, 1.00, and 1.25 with normalized residuals. Right, relative deviance and changes in metallic Fe for eight capped spectra. Fits and residuals are project calculations.
+
+### 4.6 Case B and the La–Sr valley
+
+Chambers *et al.* studied LaAlO₃/SrTiO₃ with RBS and complementary measurements.<sup>14</sup> The project simulated a 25-unit-cell film at 2 MeV, 60° incidence, 150° scattering, and 15 keV FWHM. The roughness scenario averages flat-film spectra over a Gaussian thickness spread. The diffusion scenario transfers a prescribed La fraction into an exponential substrate profile. In the modeled 1696–1760 keV valley the abrupt film gives 1 count. For thickness standard deviations of 1, 2, 3, 5, and 10 unit cells, roughness gives 1, 1, 2, 4, and 35 counts. The diffusion settings of 5% at 10 nm, 10% at 20 nm, and 20% at 20 nm give 509, 2101, and 4192 counts, respectively. Figure 7 compares the shapes and valley yields. This result applies to the tested scenarios, with interpolated La and Sr stopping and independent flat-film patches. A polyline roughness study establishes why repeated crossings at grazing angles can change the shape beyond this approximation.<sup>15</sup>
+
+![La–Sr valley counts and spectra for roughness and diffusion scenarios](docs/artifact_caseB.png)
+
+**FIG. 7.** Case B simulations of a LaAlO₃/SrTiO₃ interface for 2 MeV He, 60° incidence, 150° scattering, and 15 keV FWHM. Panels compare roughness-only and diffusion spectra and counts integrated over the shaded 1696–1760 keV La–Sr valley. These are project simulations using the experimental geometry of Ref. 14.
+
+### 4.7 Case C and the published 5 s Au spectra
 
 Open **Case Studies → Case C · Ultrathin Au**. The comparison uses peak-normalized markers digitized from Malinský *et al.*’s Fig. 4 for Au deposited for 5 s on glass and Si.<sup>16</sup> Figure 8 shows these markers and the simulated Au peaks on their respective centered axes. Three-point parabolic interpolation locates the peak and linear interpolation locates each half-height crossing. The asymmetry index is the low-side half-width minus the high-side half-width, divided by their sum. The glass FWHM is 9.99 channels with an index of 0.121. The Si FWHM is 6.30 channels with an index of 0.001. The publication’s Table 2 reports moment widths σ of 4.6 and 2.9 keV, respectively, a separate measure from the digitized FWHM.<sup>16</sup>
 
@@ -229,6 +237,10 @@ Evaluating the published growth model at 5 s using Eq. (2) and Table 1 of Ref. 1
 **Model and measurement limits.** Independent Poisson channels and a known target-free blank underpin the detection probability. Matched repeated blanks would establish background drift, dose dependence, and uncertainty in the blank estimate. One Gaussian FWHM is a practical detector approximation. Energy straggling, energy-dependent or asymmetric response, pile-up, and multiple scattering can distort spectra and cause fitted roughness or resolution to absorb other effects. Modeling a calibrated response and straggling and comparing with independent measurements would help resolve those ambiguities. High-dose detection limits assume fixed background and may correspond to sub-monolayer coverage when reported as a bulk-equivalent thickness.
 
 **Complementary techniques.** ARXPS can constrain the oxide/metal split in Case A. Signals in a depth-profile valley can be checked with complementary depth or interface probes such as time-of-flight secondary ion mass spectrometry or cross-sectional electron microscopy, subject to their own spatial resolution and artifacts. Atomic force microscopy (AFM) probes local morphology and step height in Case C, whereas RBS measures beam-area-averaged coverage. The published AFM examples show bare, 30 s, and 150 s specimens, with roughness trends over deposition time.<sup>16</sup> The normalized 5 s traces lack absolute counts and a channel-to-energy calibration for an absolute fit. A matched 5 s AFM measurement would directly test the island interpretation. For a sufficiently continuous film, x-ray reflectivity can constrain thickness, density, and roughness, reducing the density uncertainty in Eq. (6).
+
+## Acknowledgments
+
+The team used Claude (Anthropic) and OpenAI Codex to assist with coding, debugging, numerical exploration, figure preparation, literature searches, and drafting and editing the documentation. The quantitative results are traceable to the repository scripts, saved outputs, and cited literature. The team is responsible for verifying the physical assumptions, equations, units, numerical results, and references.
 
 ## References
 
