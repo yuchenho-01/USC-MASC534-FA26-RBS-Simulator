@@ -69,19 +69,15 @@ def case_a():
     st.page_link("pages/2_Thickness_and_Composition.py", label="Open the full inverse analysis")
 
 
-@st.cache_data(show_spinner=False)
 def case_b_table():
-    """Read the valley-count rows from Member 1's archived results table."""
-    source = (DOCS / "README_M1.md").read_text(encoding="utf-8")
-    _, _, after = source.partition("**Table 10.**")
-    table, _, _ = after.partition("1. **Effect on the spectrum.**")
-    rows = []
-    for line in table.splitlines():
-        if not line.startswith(("| abrupt ", "| roughness ", "| diffusion ")):
-            continue
-        _, model, counts, _ = line.split("|")
-        label = model.strip()
-        rows.append((label.split()[0], label.replace("$", "").replace("\\sigma", "σ"), counts.strip()))
+    """Valley-count rows from Member 1's Case B run (README Sec. 4.6; formerly Table 10 of docs/README_M1.md)."""
+    rows = [
+        ("abrupt", "abrupt", "1"),
+        ("roughness", "roughness σ = 1, 2, 3, 5, 10 u.c.", "1, 1, 2, 4, 35"),
+        ("diffusion", "diffusion f = 5 %, L = 10 nm", "509"),
+        ("diffusion", "diffusion f = 10 %, L = 20 nm", "2101"),
+        ("diffusion", "diffusion f = 20 %, L = 20 nm", "4192"),
+    ]
     return pd.DataFrame(rows, columns=["scenario", "Model", "Valley counts"])
 
 
@@ -98,7 +94,7 @@ def case_b():
     counts = case_b_table()
     st.dataframe(counts.loc[counts["scenario"] == scenario.lower(), ["Model", "Valley counts"]],
                  hide_index=True, width="stretch")
-    st.caption("Source: Table 10, docs/README_M1.md. Roughness counts follow the order "
+    st.caption("Source: Member 1 Case B run (README Sec. 4.6). Roughness counts follow the order "
                "of the listed thickness spreads. Diffusion parameters describe assumed scenarios.")
 
 

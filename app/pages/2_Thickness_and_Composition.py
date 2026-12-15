@@ -40,7 +40,7 @@ RHO = {"Au": 19.32, "Ag": 10.49, "Pt": 21.45, "Cu": 8.96, "Fe": 7.87, "Ti": 4.51
 
 if tuple(int(v) for v in st.__version__.split(".")[:2]) < (1, 51):
     st.error(f"This page needs Streamlit 1.51 or newer (installed: {st.__version__}). "
-             "Run: pip install -r requirements-m2.txt")
+             "Run: pip install -r requirements.txt")
     st.stop()
 
 integrated = st.session_state.get("rbs.integrated", False)
