@@ -8,6 +8,8 @@
 | Yukai Jin | [`SHirakawa7865`](https://github.com/SHirakawa7865) | Inverse thickness and composition analysis, measured-spectrum validation, and Case A |
 | Liting Yin | [`LitingYin0305`](https://github.com/LitingYin0305) | Streamlit integration, detector response and detection-limit analysis, and Case C |
 
+**Walkthrough video.** [Walkthrough Video.mp4](Walkthrough%20Video.mp4)
+
 ## 1. Abstract
 
 The RBS Simulator combines Rutherford backscattering spectrometry (RBS) spectrum prediction, film thickness and composition retrieval, and fixed-window detection-limit estimation in a Streamlit application. The forward calculation reproduces the expected surface energy of Au on Si and quantifies how oxygen stopping and electronic screening alter the inferred film properties. Inverse estimates from five blind spectra fall within twice their estimated uncertainty, while fits of 46 measured spectra give mean differences of +4.1% for Au and −3.5% for total Fe relative to the corresponding published analyses. For a simulated Au film on Si, the 95% detection limit is 1.206 × 10¹⁵ atoms/cm² at 0.10 µC and rises to 3.792 × 10¹⁵ atoms/cm² with 5 nm of overlapping Pt. Three literature cases examine an uncertain Fe oxide cap, the distinguishability of La diffusion and roughness, and the origin of an asymmetric Au peak on glass.
@@ -19,15 +21,13 @@ The RBS Simulator combines Rutherford backscattering spectrometry (RBS) spectrum
 RBS records the detected energy of ions scattered from a sample. A surface collision at laboratory angle $\theta$ gives a scattered energy $KE_0$, with incident energy $E_0$ and projectile and target masses $M_1$ and $M_2$ expressed in the same units.<sup>1</sup>
 
 $$
-K=\left[\frac{M_1\cos\theta+\sqrt{M_2^2-M_1^2\sin^2\theta}}{M_1+M_2}\right]^2 .
-\tag{1}
+K=\left[\frac{M_1\cos\theta+\sqrt{M_2^2-M_1^2\sin^2\theta}}{M_1+M_2}\right]^2 . \qquad\qquad (1)
 $$
 
 The solver computes the finite-mass Rutherford cross section and electronic energy loss along the incident and exit paths of each slab. For a sufficiently thin layer, areal density measured normal to the surface $N_X$ of element $X$ gives approximately the integrated yield in Eq. (2). Here $Q$ is collected charge in C, $z$ is the ionic charge state, $e$ is elementary charge, $\Omega$ is detector solid angle in sr, $\phi$ is incidence angle from the normal, and $\overline{\sigma}_X$ is the layer-averaged differential cross section in cm²/sr. The dose $D$ is expressed in ions × sr, and $N_X$ in atoms/cm².
 
 $$
-D=\frac{Q\Omega}{ze},\qquad A_X\simeq\frac{D\,N_X\,\overline{\sigma}_X}{\cos\phi}.
-\tag{2}
+D=\frac{Q\Omega}{ze},\qquad A_X\simeq\frac{D\,N_X\,\overline{\sigma}_X}{\cos\phi}. \qquad\qquad (2)
 $$
 
 He²⁺ produces half the dose of He⁺ for the same collected charge and solid angle. The forward solver sums contributions evaluated at individual slab energies when the constant-cross-section approximation is inadequate. For compounds, Bragg additivity weights elemental stopping cross sections by atomic fraction. Helium stopping is taken from NIST ASTAR,<sup>2</sup> with measured ⁴He series from the IAEA compilation used for selected Detection limit targets.<sup>3</sup> The [target validation notes](docs/detection_film_validation.md) record coverage and units. The calculation uses single scattering and tabulated electronic stopping. Forward simulation exposes the optional L’Ecuyer screening factor.<sup>4</sup> The standard inverse and detection calculations use Rutherford scattering without that switch.
@@ -37,8 +37,7 @@ For the oxygen sensitivity study, the solid oxygen estimate is obtained from Si 
 $$
 \varepsilon_{\mathrm{O,solid}}=
 \frac{\varepsilon_{\mathrm{SiO_2,formula}}-\varepsilon_{\mathrm{Si}}}{2}
-=\frac{3\varepsilon_{\mathrm{SiO_2,atom}}-\varepsilon_{\mathrm{Si}}}{2}.
-\tag{3}
+=\frac{3\varepsilon_{\mathrm{SiO_2,atom}}-\varepsilon_{\mathrm{Si}}}{2}. \qquad\qquad (3)
 $$
 
 ### 2.2 Detector response and counting statistics
@@ -48,8 +47,7 @@ The Gaussian response has one full width at half maximum (FWHM) across the spect
 $$
 \sigma_{\mathrm{bin}}=\frac{\mathrm{FWHM}}{2\sqrt{2\ln 2}\,\Delta E},\qquad
 s_i^{\mathrm{broad}}=\sum_{j=-r}^{r}w_j s_{i-j},\qquad
-w_j=\frac{\exp[-j^2/(2\sigma_{\mathrm{bin}}^2)]}{\sum_{m=-r}^{r}\exp[-m^2/(2\sigma_{\mathrm{bin}}^2)]}.
-\tag{4}
+w_j=\frac{\exp[-j^2/(2\sigma_{\mathrm{bin}}^2)]}{\sum_{m=-r}^{r}\exp[-m^2/(2\sigma_{\mathrm{bin}}^2)]}. \qquad\qquad (4)
 $$
 
 Here $j$ and $m$ are integer offsets, $w_j$ is dimensionless, and the kernel radius $r$ is $\lfloor5\sigma_{\mathrm{bin}}\rfloor+1$. The solver skips convolution below 0.3 channel and drops the part of the response outside its energy grid. A synthetic spectrum can be drawn by sampling each channel independently from a Poisson distribution. With a known additive background $b_i$ in counts per output channel, the channel mean is $\mu_i=s_i^{\mathrm{broad}}+b_i$. Its Poisson variance is numerically equal to its mean when expressed in counts.
@@ -61,15 +59,13 @@ Equation (1) identifies a candidate element from its surface edge. A buried-laye
 The full-spectrum fit varies the selected parameters of the layer model and minimizes the Poisson deviance over the fit window. For observed channel counts $y_i$ and predicted means $\mu_i$, the deviance is
 
 $$
-\mathcal{D}=2\sum_i\left[\mu_i-y_i+y_i\ln(y_i/\mu_i)\right].
-\tag{5}
+\mathcal{D}=2\sum_i\left[\mu_i-y_i+y_i\ln(y_i/\mu_i)\right]. \qquad\qquad (5)
 $$
 
 The log term has its limiting value zero at $y_i=0$. Local information from the fit is used for counting uncertainties and to flag poorly determined parameters. For thin films with unknown dose, the product of dose and coverage may be constrained while both parameters individually are uncertain. Systematic effects such as density, stopping, and dose require external constraints or sensitivity analysis. An estimate of physical or equivalent thickness uses the same conversion throughout this document.
 
 $$
-t_{\mathrm{nm}}=10^7\frac{N}{n},\qquad n=\frac{\rho N_{\mathrm A}}{\overline M}.
-\tag{6}
+t_{\mathrm{nm}}=10^7\frac{N}{n},\qquad n=\frac{\rho N_{\mathrm A}}{\overline M}. \qquad\qquad (6)
 $$
 
 Here $N$ is in atoms/cm², $n$ in atoms/cm³, $\rho$ is mass density in g/cm³, $N_{\mathrm A}$ is the Avogadro constant, and $\overline M$ is mean molar mass in g/mol. The factor converts cm to nm.
@@ -79,8 +75,7 @@ Here $N$ is in atoms/cm², $n$ in atoms/cm³, $\rho$ is mass density in g/cm³, 
 Let $W$ contain output channels whose centers lie within the specified window, including its endpoints. Let $N$ be the target film areal density in atoms/cm². The total count $X$ in one measurement is modeled as Poisson with mean $\lambda(N)$. The target-free blank has mean $B$.
 
 $$
-\lambda(N)=\sum_{i\in W}\mu_i(N),\qquad B=\lambda(0).
-\tag{7}
+\lambda(N)=\sum_{i\in W}\mu_i(N),\qquad B=\lambda(0). \qquad\qquad (7)
 $$
 
 In Eq. (7), the target-free spectrum includes scattering from the blank stack. The additive term $b_i$ can be flat or linearly interpolated between the window endpoints. In the Pt overlap example the blank stack is Pt/Si and the sample is Au/Pt/Si, with zero additional background. The film can change the energy and yield of substrate contributions through stopping. The calculation therefore evaluates the full sample spectrum at each $N$.
@@ -89,8 +84,7 @@ Following Currie’s distinction between a decision threshold and a detection li
 
 $$
 k_{\mathrm{auto}}=\min\{k\geq 1:\Pr[X\geq k\mid X\sim\mathrm{Poisson}(B)]\leq\alpha\},\qquad
-P_{\mathrm{det}}(N)=\Pr[X\geq k\mid X\sim\mathrm{Poisson}(\lambda(N))].
-\tag{8}
+P_{\mathrm{det}}(N)=\Pr[X\geq k\mid X\sim\mathrm{Poisson}(\lambda(N))]. \qquad\qquad (8)
 $$
 
 The solver finds the mean that gives detection probability $1-\beta$, where $\beta$ is the target false-negative probability. It scans increasing $N$ on a logarithmic grid and refines the first sampled crossing by Brent’s method. A fixed window can lose signal as the film thickens. The reported limit $N_{\mathrm{DL}}$ therefore refers to the first crossing found by the scan, with a default search ceiling of 10¹⁷ atoms/cm².
@@ -99,10 +93,10 @@ The solver finds the mean that gives detection probability $1-\beta$, where $\be
 
 ### 3.1 Installation and page inputs
 
-From the repository root, run:
+With Python 3.10 or newer, run from the repository root:
 
 ```bash
-python -m pip install -r requirements-m2.txt
+python -m pip install -r requirements.txt
 python -m streamlit run app/streamlit_app.py
 ```
 
